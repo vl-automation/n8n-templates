@@ -1,23 +1,42 @@
-# Check supplier invoices against purchase orders and goods receipts
+# Deterministic n8n Finance & Operations Validation Templates
 
-A free n8n workflow for accounts payable teams and automation builders. Run a three-way match before posting invoices. The workflow flags excess unit prices, cumulative overbilling, missing receipts, repeated invoice lines and unknown order or item references.
+Three self-contained, read-only n8n workflow templates built for accounts payable, procurement, and Web3/DAO treasury teams. Each template runs offline with zero external APIs or credentials, uses exact integer or `BigInt` math (zero floating-point drift), and follows official n8n Creators sticky-note standards.
 
-## Try it
+## Templates
 
-1. Download [the workflow JSON](./3way_match_validator_workflow.json). In n8n, open a new workflow and choose **Import from File**.
-2. Select **Execute Workflow**. The manual trigger loads a fictional batch. No credentials, external packages or service calls are required.
-3. Open **Format exception report**. Expect 6 invoice lines, 1 match, 5 lines to review and 6 exceptions. Invoice I2 line 1 fails two checks. Use `report` for a readable list or `exceptions` for structured output.
+| # | Workflow JSON | What it checks | Configurable parameters (`Set` node) | Synthetic test result |
+|---|---|---|---|---|
+| 1 | [3way_match_validator_workflow.json](./3way_match_validator_workflow.json) | Supplier invoices vs purchase orders and split goods receipts (`PRICE_VARIANCE`, `OVER_BILLED`, `MISSING_GRN`, `DUPLICATE_INVOICE`, `UNKNOWN_PO`, `UNKNOWN_SKU`) | Integer cents & posting order inside Code node | 6 invoice lines · 1 matched · 5 to review · **6 exceptions** |
+| 2 | [crypto_payout_reconciler_workflow.json](./crypto_payout_reconciler_workflow.json) | Approved payout register vs wallet/Safe transfers with lowercase EVM normalization and 8-decimal `BigInt` math (`AMOUNT_MISMATCH`, `MISSING_PAYOUT`, `FAILED_TRANSFER`, `DUPLICATE_TRANSFER`, `UNAPPROVED_TRANSFER`) | `amountToleranceUnits`, `ignoreIncoming`, `excludeFailedTransfers` | 4 payouts · 2 matched · 1 incoming ignored · **5 exceptions** |
+| 3 | [supplier_catalog_validator_workflow.json](./supplier_catalog_validator_workflow.json) | Supplier order lines vs master SKU price and packaging catalog (`PRICE_MISMATCH`, `PACK_SIZE_MISMATCH`, `DUPLICATE_SKU`, `UNKNOWN_SKU`) | `priceToleranceCents`, `allowPackMultiples`, `flagDuplicateSkus` | 6 order lines · 2 matched · **4 exceptions** |
 
-## Adapt the sample
+## Quick start in n8n
 
-Replace the sample node with one combined stream. Each item needs string fields `supplier`, `po`, `sku`, `kind` and a positive integer `qty`.
+1. Download any workflow JSON above.
+2. In n8n, create a new workflow and choose **Import from File**.
+3. Click **Execute Workflow** — no credentials or external services are needed to run the built-in synthetic batch.
+4. Inspect the final **Format ... report** node for both `report` (human-readable summary) and `exceptions` (structured JSON rows).
 
-| kind | Additional fields |
-|---|---|
-| PO | Unit price in integer USD `cents` |
-| GRN | Receipt ID `grn` as a string |
-| INV | String identifiers `invoice` and `line`, plus unit price in integer USD `cents` |
+## Ready-to-paste n8n Creator Portal submission copy
 
-Use one PO line per supplier, order and SKU. Include all relevant receipts and invoices in posting order. The first occurrence of each supplier, invoice and line counts toward billed quantity. The limit is the lower of received and ordered units. Invalid inputs and ambiguous receipts stop the run.
+### 1. Three-Way Invoice Match Validator
+- **Title:** Check supplier invoices against purchase orders and goods receipts (3-way match)
+- **Category:** Finance / Operations
+- **Short summary:** Run a deterministic, read-only accounts payable three-way match before ERP posting. Uses integer-cent arithmetic to flag unit price variance, cumulative over-billing across split GRNs, missing receipts, duplicate invoice lines, and unknown PO or SKU references without external APIs.
+- **How to test:** Import the JSON, click **Execute Workflow**, and inspect **Format exception report** (expects 6 invoice lines, 1 matched, 5 to review, 6 exceptions).
 
-This is a read-only snapshot. It does not store duplicate history across runs, approve payments or post to an ERP. Review your n8n execution data settings before using real exports.
+### 2. Crypto Payout Reconciler (BigInt 8-Decimal)
+- **Title:** Reconcile approved crypto payouts against wallet exports with BigInt precision
+- **Category:** Finance / Web3 Operations
+- **Short summary:** Compare an approved payout batch against wallet or multisig transaction exports offline. Normalizes EVM addresses (`0x...`) to lowercase, uses 8-decimal `BigInt` math to eliminate float drift, filters incoming deposits, excludes failed transactions from paid totals, and flags missing, duplicate, unapproved, or mismatched transfers.
+- **How to test:** Import the JSON, optionally adjust tolerance or filter toggles in **Configure reconciliation rules**, click **Execute Workflow**, and inspect **Format reconciliation report** (expects 4 payouts, 2 matched, 1 incoming ignored, 5 exceptions).
+
+### 3. Supplier Order vs Catalog Validator
+- **Title:** Validate supplier order lines against a SKU catalog for price and pack size
+- **Category:** Operations / Procurement
+- **Short summary:** Audit extracted supplier order lines against a master SKU price and pack-size catalog before ERP import. Uses integer cents to flag price variance, pack-size or pack-multiple discrepancies, duplicate SKUs, and unknown SKUs without auto-substituting prices from similar parts.
+- **How to test:** Import the JSON, adjust `priceToleranceCents` or `allowPackMultiples` in **Configure validation rules**, click **Execute Workflow**, and inspect **Format catalog exception report** (expects 6 order lines, 2 matched, 4 exceptions).
+
+---
+
+All three workflows are read-only snapshots with synthetic fixtures. Review your n8n execution data retention settings before connecting real production exports.
