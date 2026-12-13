@@ -1,0 +1,114 @@
+{
+  "name": "Check supplier invoices against purchase orders and goods receipts with a three-way match",
+  "nodes": [
+    {
+      "name": "Run sample batch",
+      "id": "6938736a-eda5-4ef6-bbd3-e25eab81919c",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        20
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Load sample PO, GRN and invoice lines",
+      "id": "465e86c7-b942-4cc4-8ba8-d182c0b2519b",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        20
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One USD batch. Prices are integer cents. Keep invoices in posting order.\nconst supplier = 'North Mill';\nconst rows = [\n  {kind:'PO', po:'P1', sku:'A', qty:12, cents:250},\n  {kind:'PO', po:'P1', sku:'B', qty:8, cents:410},\n  {kind:'GRN', po:'P1', sku:'A', grn:'G1', qty:6},\n  {kind:'GRN', po:'P1', sku:'A', grn:'G2', qty:4},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I1', line:'1', qty:6, cents:250},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I2', line:'1', qty:5, cents:275},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I2', line:'1', qty:5, cents:275},\n  {kind:'INV', po:'P1', sku:'B', invoice:'I2', line:'2', qty:1, cents:410},\n  {kind:'INV', po:'P1', sku:'C', invoice:'I3', line:'1', qty:1, cents:350},\n  {kind:'INV', po:'P9', sku:'A', invoice:'I4', line:'1', qty:1, cents:250}\n];\nreturn rows.map(row => ({json:{supplier, ...row},pairedItem:{item:0}}));"
+      }
+    },
+    {
+      "name": "Match invoices to orders and receipts",
+      "id": "5964c7d9-9518-4a40-be57-ff72cd38d8d2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        20
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One input item per line. Build the PO index before processing receipts.\nconst rows = $input.all().map(item => item.json);\nconst orders = new Map(), known = new Set(), receipts = new Set(), seen = new Map();\nconst key = (...fields) => JSON.stringify(fields);\nconst orderKey = r => key(r.supplier,r.po,r.sku);\nconst issues = [];\nlet lines = 0, matched = 0;\nfor (const [i,r] of rows.entries()) {\n  const ids = [r.supplier,r.po,r.sku];\n  if (r.kind === 'GRN') ids.push(r.grn);\n  if (r.kind === 'INV') ids.push(r.invoice,r.line);\n  if (!['PO','GRN','INV'].includes(r.kind) ||\n      !ids.every(v => typeof v === 'string' && v.length && v.trim() === v) ||\n      !Number.isSafeInteger(r.qty) || r.qty <= 0 ||\n      (r.kind !== 'GRN' && (!Number.isSafeInteger(r.cents) || r.cents < 0))) {\n    throw new Error('Invalid input item ' + (i+1));\n  }\n  if (r.kind !== 'PO') continue;\n  const k = orderKey(r);\n  if (orders.has(k)) throw new Error('Ambiguous PO line at item ' + (i+1));\n  known.add(key(r.supplier,r.po));\n  orders.set(k,{...r, received:0, billed:0, grns:[]});\n}\nfor (const r of rows) {\n  if (r.kind !== 'GRN') continue;\n  const po = orders.get(orderKey(r)), id = key(orderKey(r),r.grn);\n  if (!po || receipts.has(id)) throw new Error('Unlinked or repeated GRN ' + r.grn);\n  receipts.add(id);\n  po.received += r.qty;\n  if (!Number.isSafeInteger(po.received)) throw new Error('Receipt total too large');\n  po.grns.push(r.grn);\n}\nfor (const [i,r] of rows.entries()) {\n  if (r.kind !== 'INV') continue;\n  lines++;\n  const po = orders.get(orderKey(r)), id = key(r.supplier,r.invoice,r.line);\n  const prior = po ? po.billed : 0;\n  const before = issues.length;\n  const flag = (code,reason) => issues.push({\n    item:i+1, supplier:r.supplier, invoice:r.invoice, line:r.line, po:r.po, sku:r.sku,\n    receipts:po ? po.grns : [], code, reason\n  });\n  if (seen.has(id)) {\n    flag('DUPLICATE_INVOICE','Repeated invoice line from item ' + seen.get(id) + '. Quantity excluded.');\n    continue;\n  }\n  seen.set(id,i+1);\n  if (!po) {\n    if (known.has(key(r.supplier,r.po))) flag('UNKNOWN_SKU','Item absent from this order.');\n    else flag('UNKNOWN_PO','Order absent for this supplier.');\n    continue;\n  }\n  po.billed += r.qty;\n  if (!Number.isSafeInteger(po.billed)) throw new Error('Invoice total too large');\n  if (r.cents > po.cents) flag('PRICE_VARIANCE',r.cents + ' cents per unit exceeds ' + po.cents + ' cents.');\n  const limit = Math.min(po.received,po.qty);\n  if (!po.received) flag('MISSING_GRN','No goods receipt for this line.');\n  else if (po.billed > limit) flag('OVER_BILLED',prior + ' prior + ' + r.qty + ' current exceeds ' + limit + ' approved units.');\n  if (issues.length === before) matched++;\n}\nif (!lines) throw new Error('No invoices in this batch');\nreturn [{json:{lines,matched,review:lines-matched,issues},pairedItem:rows.map((_,item)=>({item}))}];"
+      }
+    },
+    {
+      "name": "Format exception report",
+      "id": "f5dd5f6c-ac34-4ebc-bfda-0a550a9c0f64",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        20
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {lines,matched,review,issues} = $input.first().json;\nconst title = lines + ' invoice lines | ' + matched + ' matched | ' + review + ' to review | ' + issues.length + ' exceptions';\nconst list = issues.map((r,i) => [\n  (i+1) + '. ' + r.code, r.supplier, r.invoice + '/' + r.line,\n  r.po + '/' + r.sku, 'item ' + r.item, r.reason\n].join(' | '));\nreturn [{json:{summary:title,report:[title,...list].join('\\n'),exceptions:issues},pairedItem:{item:0}}];"
+      }
+    },
+    {
+      "name": "Start here",
+      "id": "319342f1-d2ae-4098-b16d-75759437e461",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 2,
+      "position": [
+        -280,
+        -340
+      ],
+      "parameters": {
+        "width": 640,
+        "height": 280,
+        "color": 4,
+        "content": "## Three-way match for accounts payable\n1. Click **Execute Workflow**. The example uses synthetic records and needs no credentials.\n2. Open **Format exception report**. Inspect `report` for a readable list or `exceptions` for structured rows.\n3. Try changing invoice I2 line 1 to 4 units at 250 cents in the sample node. Run again to clear the price and quantity flags.\n\nFor your own batch, replace the sample node. Use string identifiers, whole units and integer USD cents. Include prior invoices and receipts for the same orders."
+      }
+    }
+  ],
+  "connections": {
+    "Run sample batch": {
+      "main": [
+        [
+          {
+            "node": "Load sample PO, GRN and invoice lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load sample PO, GRN and invoice lines": {
+      "main": [
+        [
+          {
+            "node": "Match invoices to orders and receipts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match invoices to orders and receipts": {
+      "main": [
+        [
+          {
+            "node": "Format exception report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
