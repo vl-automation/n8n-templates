@@ -7,82 +7,82 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -940,
+        -1060,
         -240
       ],
       "parameters": {
         "width": 440,
-        "height": 580,
+        "height": 620,
         "color": 1,
-        "content": "### How it works\nThis workflow performs an offline pre-import check on Universal CSV files formatted for Koinly before uploading transaction history. Starting from a manual trigger, an Edit Fields node configures duplicate detection and the maximum number of error rows returned. A sample loader supplies a seven-row synthetic Universal CSV string containing valid deposit, withdrawal, and trade rows alongside common import blockers. The validator parses quoted CSV fields, verifies all five required headers (`Date`, `Sent Amount`, `Sent Currency`, `Received Amount`, `Received Currency`), validates real calendar timestamps (`YYYY-MM-DD HH:mm:ss`), checks deposit, withdrawal, trade, and optional fee pairs, rejects comma decimals, and flags exact duplicate rows. The final node outputs a concise summary and structured JSON exceptions.\n\n### Setup\nNo credentials, exchange API keys, wallet connections, or external services are required to test this template. Click **Execute Workflow** and inspect **Format CSV validation report** to review seven synthetic records with three valid rows and four flagged exceptions.\n\n### Customization\nToggle `checkDuplicates` or adjust `maxErrors` inside **Configure CSV validation rules**. Replace the sample loader node with an Extract from File, Google Drive, or Read Binary Files node containing your UTF-8 CSV text, and route the `exceptions` list to Slack, email, or a review spreadsheet."
+        "content": "### How it works\nThis workflow performs an offline pre-import audit on Universal CSV files formatted for Koinly before uploading transaction history. Starting from a manual trigger, an Edit Fields node configures duplicate checking and the maximum number of error rows exported. A separate sample loader supplies a seven-row synthetic Universal CSV batch so your file reader can be plugged in without touching validation code. The engine parses quoted CSV fields, checks all five required headers (`Date`, `Sent Amount`, `Sent Currency`, `Received Amount`, `Received Currency`), validates real UTC calendar dates, verifies deposit/withdrawal/trade/fee pairs, rejects comma decimals, and flags exact duplicates. An IF node branches on `exceptionCount > 0`: flagged rows split into items and export as a downloadable CSV report, while clean files end on the no-op matched node.\n\n### Setup\nNo credentials, exchange APIs, or wallet keys are needed. Click **Execute Workflow** and inspect **Convert Exceptions to CSV File** to preview `universal_csv_exceptions.csv` (four exceptions across seven synthetic rows).\n\n### Customization\nToggle `checkDuplicates` or adjust `maxErrors` in **Configure CSV Rules**. Replace **Load Sample Input** with an Extract from File, Google Drive, or Read Binary Files node, and connect email or Slack notifications after **Convert Exceptions to CSV File**."
       }
     },
     {
-      "name": "Section: Trigger and options",
+      "name": "Section: Trigger and Rules",
       "id": "d3000001-0002-4000-8000-000000000002",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -190
-      ],
-      "parameters": {
-        "width": 480,
-        "height": 150,
-        "color": 7,
-        "content": "## 1. Trigger & Check Options\nStarts the pre-import audit manually and sets duplicate detection plus the maximum error count returned by the report."
-      }
-    },
-    {
-      "name": "Section: CSV parser and checks",
-      "id": "d3000001-0003-4000-8000-000000000003",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        40,
-        -190
+        -560,
+        -200
       ],
       "parameters": {
         "width": 520,
         "height": 150,
         "color": 7,
-        "content": "## 2. Sample CSV & Universal Validator\nLoads a synthetic Universal CSV batch, verifies required headers, checks calendar dates, sent/received pairs, decimal points, and exact duplicates."
+        "content": "## 1. Trigger & Check Options\nStarts manually and sets duplicate-row checking plus the maximum number of exported errors inside one Edit Fields node."
       }
     },
     {
-      "name": "Section: Validation report",
+      "name": "Section: Input and CSV Engine",
+      "id": "d3000001-0003-4000-8000-000000000003",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 150,
+        "color": 7,
+        "content": "## 2. Sample CSV & Universal Engine\nLoads a synthetic Universal CSV separately from the validator checking headers, calendar dates, transaction pairs, decimals, and duplicates."
+      }
+    },
+    {
+      "name": "Section: Branching and CSV Export",
       "id": "d3000001-0004-4000-8000-000000000004",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        580,
-        -190
+        560,
+        -200
       ],
       "parameters": {
-        "width": 280,
+        "width": 780,
         "height": 150,
         "color": 7,
-        "content": "## 3. Validation Summary\nBuilds a readable error report and structured JSON list of flagged records ready for notifications or manual review."
+        "content": "## 3. Exception Branching & CSV Export\nRoutes valid files to the NoOp node, or splits flagged records into individual rows and builds a downloadable CSV error report."
       }
     },
     {
-      "name": "Manual trigger",
+      "name": "Manual Trigger",
       "id": "d3000001-0005-4000-8000-000000000005",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -420,
+        -520,
         40
       ],
       "parameters": {}
     },
     {
-      "name": "Configure CSV validation rules",
+      "name": "Configure CSV Rules",
       "id": "d3000001-0006-4000-8000-000000000006",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -180,
+        -260,
         40
       ],
       "parameters": {
@@ -106,87 +106,177 @@
       }
     },
     {
-      "name": "Load sample Universal CSV batch",
+      "name": "Load Sample Input",
       "id": "d3000001-0007-4000-8000-000000000007",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        80,
+        40,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Synthetic 7-row Universal CSV sample (3 valid rows + 4 common import errors).\nconst config = $input.first().json;\nconst csvText = [\n  'Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Description',\n  '2026-10-10 12:10:00,,,3.00,USDC,\"Sample, deposit\"',\n  '2026-10-11 12:10:00,1.00,ETH,,,Sample withdrawal',\n  '2026-10-12 12:10:00,9,USDC,8,USDT,Sample trade',\n  '2026-02-30 00:00:00,,,3,USDC,Invalid calendar date',\n  '2026-10-13 12:00:00,2,,,,Missing sent currency',\n  '2026-10-14 12:00:00,,,\"2,34\",USDC,Comma decimal error',\n  '2026-10-10 12:10:00,,,3.00,USDC,\"Sample, deposit\"'\n].join('\\n');\nreturn [{ json: { config, csvText }, pairedItem: { item: 0 } }];"
+        "jsCode": "// Replace this node with an Extract from File, Google Drive, or CSV reader.\n// Synthetic 7-row Universal CSV sample (3 valid rows + 4 common import errors).\nconst config = $input.first().json;\nconst csvText = [\n  'Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Description',\n  '2026-10-10 12:10:00,,,3.00,USDC,\"Sample, deposit\"',\n  '2026-10-11 12:10:00,1.00,ETH,,,Sample withdrawal',\n  '2026-10-12 12:10:00,9,USDC,8,USDT,Sample trade',\n  '2026-02-30 00:00:00,,,3,USDC,Invalid calendar date',\n  '2026-10-13 12:00:00,2,,,,Missing sent currency',\n  '2026-10-14 12:00:00,,,\"2,34\",USDC,Comma decimal error',\n  '2026-10-10 12:10:00,,,3.00,USDC,\"Sample, deposit\"'\n].join('\\n');\nreturn [{ json: { config, csvText }, pairedItem: { item: 0 } }];"
       }
     },
     {
-      "name": "Validate Universal CSV rows",
+      "name": "Run Validation Engine",
       "id": "d3000001-0008-4000-8000-000000000008",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        340,
+        300,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Offline Universal CSV validator: headers, dates, Deposit/Withdrawal/Trade pairs, decimals, duplicates.\nconst REQUIRED = ['Date', 'Sent Amount', 'Sent Currency', 'Received Amount', 'Received Currency'];\n\nfunction parseCsv(text) {\n  const s = String(text || '').replace(/^\\uFEFF/, '');\n  const rows = [];\n  let row = [], val = '', inQ = false, endQ = false;\n  for (let i = 0; i <= s.length; i++) {\n    const c = s[i] ?? '\\n';\n    if (inQ) {\n      if (c === '\"') {\n        if (s[i + 1] === '\"') { val += '\"'; i++; }\n        else { inQ = false; endQ = true; }\n      } else val += c;\n      continue;\n    }\n    if (c === ',' || c === '\\n' || c === '\\r') {\n      row.push(val); val = ''; endQ = false;\n      if (c !== ',') {\n        if (c === '\\r' && s[i + 1] === '\\n') i++;\n        if (row.length > 1 || row[0] !== '') rows.push(row);\n        row = [];\n      }\n      continue;\n    }\n    if (endQ || (c === '\"' && val)) throw new Error('Malformed quotes on record ' + (rows.length + 1));\n    if (c === '\"') inQ = true;\n    else val += c;\n  }\n  if (inQ) throw new Error('Unclosed quote on record ' + (rows.length + 1));\n  return rows;\n}\n\nconst { config = {}, csvText = '' } = $input.first().json;\nconst checkDuplicates = config.checkDuplicates !== false;\nconst maxErrors = Number(config.maxErrors ?? 50);\nif (!Number.isSafeInteger(maxErrors) || maxErrors <= 0) throw new Error('Invalid maxErrors');\n\nconst allRows = parseCsv(csvText);\nif (!allRows.length) throw new Error('CSV input is empty');\nconst header = allRows[0];\nconst missing = REQUIRED.filter(col => !header.includes(col));\nif (missing.length) throw new Error('Missing required Universal CSV headers: ' + missing.join(', '));\nif (header.includes('') || new Set(header).size !== header.length) throw new Error('Empty or duplicate CSV header');\n\nconst data = allRows.slice(1);\nif (!data.length) throw new Error('CSV has headers but no transaction rows');\n\nconst seen = new Map();\nconst exceptions = [];\nlet validRows = 0;\nlet totalFlagged = 0;\n\nfor (let i = 0; i < data.length; i++) {\n  const r = data[i];\n  const recordNum = i + 2;\n  const codes = [];\n  const notes = [];\n  if (r.length !== header.length) {\n    codes.push('COLUMN_COUNT');\n    notes.push('Column count differs from header (' + r.length + ' vs ' + header.length + ').');\n  } else {\n    const get = col => {\n      const idx = header.indexOf(col);\n      return idx >= 0 ? (r[idx] ?? '') : '';\n    };\n    const d = get('Date');\n    const iso = d.replace(' ', 'T') + '.000Z';\n    if (!/^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$/.test(d) || !Number.isFinite(Date.parse(iso)) || new Date(iso).toISOString() !== iso) {\n      codes.push('INVALID_DATE');\n      notes.push('Date must be a real UTC timestamp YYYY-MM-DD HH:mm:ss.');\n    }\n    for (const prefix of ['Sent', 'Received', 'Fee']) {\n      const amt = get(prefix + ' Amount');\n      const cur = get(prefix + ' Currency');\n      if (amt && !cur.trim()) {\n        codes.push('MISSING_CURRENCY');\n        notes.push(prefix + ' Currency is required when ' + prefix + ' Amount is set.');\n      }\n      if (cur && !amt) {\n        codes.push('MISSING_AMOUNT');\n        notes.push(prefix + ' Amount is required when ' + prefix + ' Currency is set.');\n      }\n      if (amt && !/^\\d+(\\.\\d+)?$/.test(amt)) {\n        codes.push('INVALID_DECIMAL');\n        notes.push(prefix + ' Amount must use digits and a decimal point.');\n      }\n      if (cur !== cur.trim()) {\n        codes.push('WHITESPACE_CURRENCY');\n        notes.push(prefix + ' Currency has leading or trailing whitespace.');\n      }\n    }\n    const hasSent = Boolean(get('Sent Amount'));\n    const hasRecv = Boolean(get('Received Amount'));\n    if (!hasSent && !hasRecv) {\n      codes.push('EMPTY_PAIR');\n      notes.push('Fill Received pair (deposit), Sent pair (withdrawal), or both (trade).');\n    }\n    if (checkDuplicates) {\n      const sig = JSON.stringify(r);\n      if (seen.has(sig)) {\n        codes.push('DUPLICATE_ROW');\n        notes.push('Exact duplicate of record ' + seen.get(sig) + '.');\n      } else {\n        seen.set(sig, recordNum);\n      }\n    }\n  }\n  if (!codes.length) {\n    validRows++;\n  } else {\n    totalFlagged++;\n    if (exceptions.length < maxErrors) {\n      exceptions.push({\n        record: recordNum,\n        code: [...new Set(codes)].join(', '),\n        reason: notes.join(' ')\n      });\n    }\n  }\n}\n\nreturn [{\n  json: {\n    stats: {\n      checkedRows: data.length,\n      validRows,\n      flaggedRows: totalFlagged,\n      truncated: totalFlagged > maxErrors\n    },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
+        "jsCode": "// Offline Universal CSV validator: headers, dates, Deposit/Withdrawal/Trade pairs, decimals, duplicates.\nconst REQUIRED = ['Date', 'Sent Amount', 'Sent Currency', 'Received Amount', 'Received Currency'];\n\nfunction parseCsv(text) {\n  const s = String(text || '').replace(/^\\uFEFF/, '');\n  const rows = [];\n  let row = [], val = '', inQ = false, endQ = false;\n  for (let i = 0; i <= s.length; i++) {\n    const c = s[i] ?? '\\n';\n    if (inQ) {\n      if (c === '\"') {\n        if (s[i + 1] === '\"') { val += '\"'; i++; }\n        else { inQ = false; endQ = true; }\n      } else val += c;\n      continue;\n    }\n    if (c === ',' || c === '\\n' || c === '\\r') {\n      row.push(val); val = ''; endQ = false;\n      if (c !== ',') {\n        if (c === '\\r' && s[i + 1] === '\\n') i++;\n        if (row.length > 1 || row[0] !== '') rows.push(row);\n        row = [];\n      }\n      continue;\n    }\n    if (endQ || (c === '\"' && val)) throw new Error('Malformed quotes on record ' + (rows.length + 1));\n    if (c === '\"') inQ = true;\n    else val += c;\n  }\n  if (inQ) throw new Error('Unclosed quote on record ' + (rows.length + 1));\n  return rows;\n}\n\nconst { config = {}, csvText = '' } = $input.first().json;\nconst checkDuplicates = config.checkDuplicates !== false;\nconst maxErrors = Number(config.maxErrors ?? 50);\nif (!Number.isSafeInteger(maxErrors) || maxErrors <= 0) throw new Error('Invalid maxErrors');\n\nconst allRows = parseCsv(csvText);\nif (!allRows.length) throw new Error('CSV input is empty');\nconst header = allRows[0];\nconst missing = REQUIRED.filter(col => !header.includes(col));\nif (missing.length) throw new Error('Missing required Universal CSV headers: ' + missing.join(', '));\nif (header.includes('') || new Set(header).size !== header.length) throw new Error('Empty or duplicate CSV header');\n\nconst data = allRows.slice(1);\nif (!data.length) throw new Error('CSV has headers but no transaction rows');\n\nconst seen = new Map();\nconst exceptions = [];\nlet validRows = 0;\nlet totalFlagged = 0;\n\nfor (let i = 0; i < data.length; i++) {\n  const r = data[i];\n  const recordNum = i + 2;\n  const codes = [];\n  const notes = [];\n  if (r.length !== header.length) {\n    codes.push('COLUMN_COUNT');\n    notes.push('Column count differs from header (' + r.length + ' vs ' + header.length + ').');\n  } else {\n    const get = col => {\n      const idx = header.indexOf(col);\n      return idx >= 0 ? (r[idx] ?? '') : '';\n    };\n    const d = get('Date');\n    const iso = d.replace(' ', 'T') + '.000Z';\n    if (!/^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$/.test(d) || !Number.isFinite(Date.parse(iso)) || new Date(iso).toISOString() !== iso) {\n      codes.push('INVALID_DATE');\n      notes.push('Date must be a real UTC timestamp YYYY-MM-DD HH:mm:ss.');\n    }\n    for (const prefix of ['Sent', 'Received', 'Fee']) {\n      const amt = get(prefix + ' Amount');\n      const cur = get(prefix + ' Currency');\n      if (amt && !cur.trim()) {\n        codes.push('MISSING_CURRENCY');\n        notes.push(prefix + ' Currency is required when ' + prefix + ' Amount is set.');\n      }\n      if (cur && !amt) {\n        codes.push('MISSING_AMOUNT');\n        notes.push(prefix + ' Amount is required when ' + prefix + ' Currency is set.');\n      }\n      if (amt && !/^\\d+(\\.\\d+)?$/.test(amt)) {\n        codes.push('INVALID_DECIMAL');\n        notes.push(prefix + ' Amount must use digits and a decimal point.');\n      }\n      if (cur !== cur.trim()) {\n        codes.push('WHITESPACE_CURRENCY');\n        notes.push(prefix + ' Currency has leading or trailing whitespace.');\n      }\n    }\n    const hasSent = Boolean(get('Sent Amount'));\n    const hasRecv = Boolean(get('Received Amount'));\n    if (!hasSent && !hasRecv) {\n      codes.push('EMPTY_PAIR');\n      notes.push('Fill Received pair (deposit), Sent pair (withdrawal), or both (trade).');\n    }\n    if (checkDuplicates) {\n      const sig = JSON.stringify(r);\n      if (seen.has(sig)) {\n        codes.push('DUPLICATE_ROW');\n        notes.push('Exact duplicate of record ' + seen.get(sig) + '.');\n      } else {\n        seen.set(sig, recordNum);\n      }\n    }\n  }\n  if (!codes.length) {\n    validRows++;\n  } else {\n    totalFlagged++;\n    if (exceptions.length < maxErrors) {\n      exceptions.push({\n        record: recordNum,\n        code: [...new Set(codes)].join(', '),\n        reason: notes.join(' ')\n      });\n    }\n  }\n}\n\nconst summary = `${data.length} rows checked | ${validRows} valid | ${totalFlagged} to review`;\nreturn [{\n  json: {\n    summary,\n    exceptionCount: exceptions.length,\n    stats: { checkedRows: data.length, validRows, flaggedRows: totalFlagged, truncated: totalFlagged > maxErrors },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
       }
     },
     {
-      "name": "Format CSV validation report",
+      "name": "Has Exceptions?",
       "id": "d3000001-0009-4000-8000-000000000009",
-      "type": "n8n-nodes-base.code",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
         600,
         40
       ],
       "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const { stats, exceptions } = $input.first().json;\nconst summary = `${stats.checkedRows} rows checked | ${stats.validRows} valid | ${stats.flaggedRows} to review`;\nconst lines = exceptions.map((e, i) => `${i + 1}. ${e.code} | record ${e.record} | ${e.reason}`);\nreturn [{ json: { summary, report: [summary, ...lines].join('\\n'), stats, exceptions }, pairedItem: { item: 0 } }];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "csv-has-exc",
+              "leftValue": "={{ $json.exceptionCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
+    },
+    {
+      "name": "Split Out Exceptions",
+      "id": "d3000001-0010-4000-8000-000000000010",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -40
+      ],
+      "parameters": {
+        "fieldToSplitOut": "exceptions",
+        "options": {}
+      }
+    },
+    {
+      "name": "Convert Exceptions to CSV File",
+      "id": "d3000001-0011-4000-8000-000000000011",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -40
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "universal_csv_exceptions.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "All Lines Matched",
+      "id": "d3000001-0012-4000-8000-000000000012",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
-    "Manual trigger": {
+    "Manual Trigger": {
       "main": [
         [
           {
-            "node": "Configure CSV validation rules",
+            "node": "Configure CSV Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Configure CSV validation rules": {
+    "Configure CSV Rules": {
       "main": [
         [
           {
-            "node": "Load sample Universal CSV batch",
+            "node": "Load Sample Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Load sample Universal CSV batch": {
+    "Load Sample Input": {
       "main": [
         [
           {
-            "node": "Validate Universal CSV rows",
+            "node": "Run Validation Engine",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate Universal CSV rows": {
+    "Run Validation Engine": {
       "main": [
         [
           {
-            "node": "Format CSV validation report",
+            "node": "Has Exceptions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Exceptions?": {
+      "main": [
+        [
+          {
+            "node": "Split Out Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Lines Matched",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Exceptions": {
+      "main": [
+        [
+          {
+            "node": "Convert Exceptions to CSV File",
             "type": "main",
             "index": 0
           }

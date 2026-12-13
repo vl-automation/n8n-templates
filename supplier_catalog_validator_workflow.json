@@ -7,82 +7,82 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -940,
+        -1060,
         -240
       ],
       "parameters": {
         "width": 440,
-        "height": 580,
+        "height": 620,
         "color": 1,
-        "content": "### How it works\nThis workflow validates extracted supplier order lines against a master SKU price and packaging catalog before ERP import. Starting from a manual trigger, an Edit Fields node sets validation parameters including cent-level price tolerance, pack-size multiple enforcement, and duplicate SKU checks. A sample loader emits a synthetic fastener price list and a six-line supplier order using integer USD cents so rounding errors never occur. The validator indexes catalog SKUs with strict duplicate protection, compares order unit prices against catalog prices within tolerance, verifies pack size or pack multiples, flags repeated order SKUs, and isolates unknown SKUs without substituting prices from similar parts. The final node produces both a concise plain-text summary and a structured JSON exception list.\n\n### Setup\nNo credentials, external APIs, or third-party packages are required to test this template. Click **Execute Workflow** and inspect **Format catalog exception report** to review six synthetic order lines with two matches and four flagged exceptions.\n\n### Customization\nEdit `priceToleranceCents`, `allowPackMultiples`, or `flagDuplicateSkus` in **Configure validation rules** to fit your purchasing policy. Replace the sample loader node with Google Sheets, ERP, or CSV/PDF extraction nodes, and send the `exceptions` array to Slack, email, or a procurement review spreadsheet."
+        "content": "### How it works\nThis workflow validates extracted supplier order lines against a master SKU price and packaging catalog before ERP import. Starting from a manual trigger, an Edit Fields node sets validation rules including integer-cent price tolerance, pack-size multiple rules, and duplicate SKU checks. A separate sample loader supplies a synthetic catalog and a six-line supplier order so you can replace only the input node in production. The validation engine verifies catalog uniqueness, checks unit prices and pack sizes without floating-point errors, detects repeated order SKUs, and flags unknown SKUs without substituting prices from similar items. An IF node branches on `exceptionCount > 0`: flagged rows are split out and converted into a downloadable CSV exception file, while clean orders finish on the no-op matched branch.\n\n### Setup\nNo credentials, external APIs, or external packages are required. Click **Execute Workflow** and inspect **Convert Exceptions to CSV File** to preview `supplier_catalog_exceptions.csv` (four exceptions across six synthetic order lines).\n\n### Customization\nEdit `priceToleranceCents`, `allowPackMultiples`, or `flagDuplicateSkus` in **Configure Validation Rules**. Replace **Load Sample Input** with Google Sheets, ERP, or CSV/PDF extraction nodes, and attach email, Slack, or drive upload nodes after **Convert Exceptions to CSV File**."
       }
     },
     {
-      "name": "Section: Trigger and policy",
+      "name": "Section: Trigger and Rules",
       "id": "c2000001-0002-4000-8000-000000000002",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -190
-      ],
-      "parameters": {
-        "width": 480,
-        "height": 150,
-        "color": 7,
-        "content": "## 1. Trigger & Validation Rules\nStarts the check manually and configures price tolerance in integer cents, pack-multiple handling, and duplicate SKU flagging."
-      }
-    },
-    {
-      "name": "Section: Catalog matching",
-      "id": "c2000001-0003-4000-8000-000000000003",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        40,
-        -190
+        -560,
+        -200
       ],
       "parameters": {
         "width": 520,
         "height": 150,
         "color": 7,
-        "content": "## 2. Sample Batch & Catalog Check\nLoads synthetic catalog and order lines, then validates exact SKU lookup, integer-cent prices, pack sizes, and repeated order SKUs."
+        "content": "## 1. Trigger & Catalog Policy\nStarts manually and sets cent-level price tolerance, pack-multiple handling, and duplicate SKU checks in one Edit Fields node."
       }
     },
     {
-      "name": "Section: Exception summary",
+      "name": "Section: Input and Validation",
+      "id": "c2000001-0003-4000-8000-000000000003",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 150,
+        "color": 7,
+        "content": "## 2. Sample Batch & Catalog Engine\nLoads synthetic catalog and order rows separately from the deterministic validator covering price, pack size, duplicates, and unknown SKUs."
+      }
+    },
+    {
+      "name": "Section: Branching and CSV Export",
       "id": "c2000001-0004-4000-8000-000000000004",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        580,
-        -190
+        560,
+        -200
       ],
       "parameters": {
-        "width": 280,
+        "width": 780,
         "height": 150,
         "color": 7,
-        "content": "## 3. Exception Report\nBuilds a readable summary and structured JSON exception queue with catalog corrections while leaving unknown SKUs unpriced."
+        "content": "## 3. Exception Branching & CSV Export\nRoutes clean orders to the NoOp completion branch, or splits catalog exceptions into individual rows and builds a CSV file."
       }
     },
     {
-      "name": "Manual trigger",
+      "name": "Manual Trigger",
       "id": "c2000001-0005-4000-8000-000000000005",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -420,
+        -520,
         40
       ],
       "parameters": {}
     },
     {
-      "name": "Configure validation rules",
+      "name": "Configure Validation Rules",
       "id": "c2000001-0006-4000-8000-000000000006",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -180,
+        -260,
         40
       ],
       "parameters": {
@@ -112,87 +112,177 @@
       }
     },
     {
-      "name": "Load sample order and catalog lines",
+      "name": "Load Sample Input",
       "id": "c2000001-0007-4000-8000-000000000007",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        80,
+        40,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Synthetic fastener catalog and supplier order using integer USD cents.\nconst config = $input.first().json;\nconst catalog = [\n  { sku: 'FX-101', product: 'Hex bolt', size: 'M6x20', pack: 50, cents: 840 },\n  { sku: 'FX-102', product: 'Hex bolt', size: 'M6x25', pack: 50, cents: 910 },\n  { sku: 'FX-103', product: 'Cap screw', size: 'M8x30', pack: 25, cents: 1275 },\n  { sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { sku: 'FX-105', product: 'Flat washer', size: 'M8', pack: 200, cents: 680 }\n];\nconst orderLines = [\n  { line: 1, sku: 'FX-101', product: 'Hex bolt', size: 'M6x20', pack: 50, cents: 840 },\n  { line: 2, sku: 'FX-102', product: 'Hex bolt', size: 'M6x25', pack: 50, cents: 925 },\n  { line: 3, sku: 'FX-103', product: 'Cap screw', size: 'M8x30', pack: 10, cents: 1275 },\n  { line: 4, sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { line: 5, sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { line: 6, sku: 'FX-199', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 }\n];\nreturn [{ json: { config, catalog, orderLines }, pairedItem: { item: 0 } }];"
+        "jsCode": "// Replace this node with your Google Sheets, ERP, or CSV/PDF extractor.\n// Synthetic fastener catalog and supplier order using integer USD cents.\nconst config = $input.first().json;\nconst catalog = [\n  { sku: 'FX-101', product: 'Hex bolt', size: 'M6x20', pack: 50, cents: 840 },\n  { sku: 'FX-102', product: 'Hex bolt', size: 'M6x25', pack: 50, cents: 910 },\n  { sku: 'FX-103', product: 'Cap screw', size: 'M8x30', pack: 25, cents: 1275 },\n  { sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { sku: 'FX-105', product: 'Flat washer', size: 'M8', pack: 200, cents: 680 }\n];\nconst orderLines = [\n  { line: 1, sku: 'FX-101', product: 'Hex bolt', size: 'M6x20', pack: 50, cents: 840 },\n  { line: 2, sku: 'FX-102', product: 'Hex bolt', size: 'M6x25', pack: 50, cents: 925 },\n  { line: 3, sku: 'FX-103', product: 'Cap screw', size: 'M8x30', pack: 10, cents: 1275 },\n  { line: 4, sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { line: 5, sku: 'FX-104', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 },\n  { line: 6, sku: 'FX-199', product: 'Hex nut', size: 'M6', pack: 100, cents: 420 }\n];\nreturn [{ json: { config, catalog, orderLines }, pairedItem: { item: 0 } }];"
       }
     },
     {
-      "name": "Validate order lines against catalog",
+      "name": "Run Validation Engine",
       "id": "c2000001-0008-4000-8000-000000000008",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        340,
+        300,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Deterministic integer-cent catalog validation with strict SKU isolation.\nconst { config = {}, catalog = [], orderLines = [] } = $input.first().json;\nconst tol = Number(config.priceToleranceCents ?? 0);\nif (!Number.isSafeInteger(tol) || tol < 0) throw new Error('Invalid priceToleranceCents');\nconst allowMultiples = Boolean(config.allowPackMultiples);\nconst flagDuplicates = config.flagDuplicateSkus !== false;\n\nconst fmtCents = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);\nconst index = new Map();\nfor (const item of catalog) {\n  if (typeof item.sku !== 'string' || !item.sku.trim() || index.has(item.sku)) {\n    throw new Error('Invalid or duplicate catalog SKU: ' + item.sku);\n  }\n  if (!Number.isSafeInteger(item.pack) || item.pack <= 0 || !Number.isSafeInteger(item.cents) || item.cents <= 0) {\n    throw new Error('Invalid catalog numeric fields for SKU: ' + item.sku);\n  }\n  index.set(item.sku, item);\n}\n\nconst seenSku = new Map();\nconst exceptions = [];\nlet matched = 0;\n\nfor (const row of orderLines) {\n  const issues = [];\n  const corrections = [];\n  const ref = index.get(row.sku);\n  if (flagDuplicates && seenSku.has(row.sku)) {\n    issues.push('DUPLICATE_SKU');\n  } else {\n    seenSku.set(row.sku, row.line);\n  }\n  if (!ref) {\n    issues.push('UNKNOWN_SKU');\n  } else {\n    if (!Number.isSafeInteger(row.pack) || row.pack <= 0) {\n      issues.push('INVALID_PACK');\n      corrections.push('pack=' + ref.pack);\n    } else {\n      const packOk = allowMultiples ? (row.pack % ref.pack === 0) : (row.pack === ref.pack);\n      if (!packOk) {\n        issues.push('PACK_SIZE_MISMATCH');\n        corrections.push('pack=' + ref.pack);\n      }\n    }\n    if (!Number.isSafeInteger(row.cents) || row.cents <= 0) {\n      issues.push('INVALID_PRICE');\n      corrections.push('price=' + fmtCents(ref.cents));\n    } else if (Math.abs(row.cents - ref.cents) > tol) {\n      issues.push('PRICE_MISMATCH');\n      corrections.push('price=' + fmtCents(ref.cents));\n    }\n  }\n  if (!issues.length) {\n    matched++;\n  } else {\n    exceptions.push({\n      line: row.line,\n      sku: row.sku,\n      codes: issues,\n      code: issues.join(', '),\n      orderPack: row.pack,\n      orderPrice: Number.isSafeInteger(row.cents) ? fmtCents(row.cents) : String(row.cents),\n      catalogCorrection: corrections.length ? corrections.join(' / ') : null,\n      reason: !ref\n        ? 'SKU absent from catalog; no price assigned.'\n        : issues.includes('DUPLICATE_SKU') && !corrections.length\n          ? 'Repeated SKU from line ' + seenSku.get(row.sku) + '.'\n          : 'Expected ' + corrections.join(', ') + '.'\n    });\n  }\n}\n\nreturn [{\n  json: {\n    stats: {\n      orderLines: orderLines.length,\n      matched,\n      flagged: exceptions.length\n    },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
+        "jsCode": "// Deterministic integer-cent catalog validation with strict SKU isolation.\nconst { config = {}, catalog = [], orderLines = [] } = $input.first().json;\nconst tol = Number(config.priceToleranceCents ?? 0);\nif (!Number.isSafeInteger(tol) || tol < 0) throw new Error('Invalid priceToleranceCents');\nconst allowMultiples = Boolean(config.allowPackMultiples);\nconst flagDuplicates = config.flagDuplicateSkus !== false;\n\nconst fmtCents = c => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2);\nconst index = new Map();\nfor (const item of catalog) {\n  if (typeof item.sku !== 'string' || !item.sku.trim() || index.has(item.sku)) {\n    throw new Error('Invalid or duplicate catalog SKU: ' + item.sku);\n  }\n  if (!Number.isSafeInteger(item.pack) || item.pack <= 0 || !Number.isSafeInteger(item.cents) || item.cents <= 0) {\n    throw new Error('Invalid catalog numeric fields for SKU: ' + item.sku);\n  }\n  index.set(item.sku, item);\n}\n\nconst seenSku = new Map();\nconst exceptions = [];\nlet matched = 0;\n\nfor (const row of orderLines) {\n  const issues = [];\n  const corrections = [];\n  const ref = index.get(row.sku);\n  if (flagDuplicates && seenSku.has(row.sku)) {\n    issues.push('DUPLICATE_SKU');\n  } else {\n    seenSku.set(row.sku, row.line);\n  }\n  if (!ref) {\n    issues.push('UNKNOWN_SKU');\n  } else {\n    if (!Number.isSafeInteger(row.pack) || row.pack <= 0) {\n      issues.push('INVALID_PACK');\n      corrections.push('pack=' + ref.pack);\n    } else {\n      const packOk = allowMultiples ? (row.pack % ref.pack === 0) : (row.pack === ref.pack);\n      if (!packOk) {\n        issues.push('PACK_SIZE_MISMATCH');\n        corrections.push('pack=' + ref.pack);\n      }\n    }\n    if (!Number.isSafeInteger(row.cents) || row.cents <= 0) {\n      issues.push('INVALID_PRICE');\n      corrections.push('price=' + fmtCents(ref.cents));\n    } else if (Math.abs(row.cents - ref.cents) > tol) {\n      issues.push('PRICE_MISMATCH');\n      corrections.push('price=' + fmtCents(ref.cents));\n    }\n  }\n  if (!issues.length) {\n    matched++;\n  } else {\n    exceptions.push({\n      line: row.line,\n      sku: row.sku,\n      code: issues.join(', '),\n      order_pack: row.pack,\n      order_price: Number.isSafeInteger(row.cents) ? fmtCents(row.cents) : String(row.cents),\n      catalog_correction: corrections.length ? corrections.join(' / ') : '',\n      reason: !ref\n        ? 'SKU absent from catalog; no price assigned.'\n        : issues.includes('DUPLICATE_SKU') && !corrections.length\n          ? 'Repeated SKU from line ' + seenSku.get(row.sku) + '.'\n          : 'Expected ' + corrections.join(', ') + '.'\n    });\n  }\n}\n\nconst summary = `${orderLines.length} order lines | ${matched} matched | ${exceptions.length} exceptions`;\nreturn [{\n  json: {\n    summary,\n    exceptionCount: exceptions.length,\n    stats: { orderLines: orderLines.length, matched, exceptionCount: exceptions.length },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
       }
     },
     {
-      "name": "Format catalog exception report",
+      "name": "Has Exceptions?",
       "id": "c2000001-0009-4000-8000-000000000009",
-      "type": "n8n-nodes-base.code",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
         600,
         40
       ],
       "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const { stats, exceptions } = $input.first().json;\nconst summary = `${stats.orderLines} order lines | ${stats.matched} matched | ${stats.flagged} exceptions`;\nconst lines = exceptions.map((e, i) =>\n  `${i + 1}. ${e.code} | line ${e.line} | ${e.sku} | pack ${e.orderPack} | price ${e.orderPrice} | ${e.reason}`\n);\nreturn [{ json: { summary, report: [summary, ...lines].join('\\n'), stats, exceptions }, pairedItem: { item: 0 } }];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cat-has-exc",
+              "leftValue": "={{ $json.exceptionCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
+    },
+    {
+      "name": "Split Out Exceptions",
+      "id": "c2000001-0010-4000-8000-000000000010",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -40
+      ],
+      "parameters": {
+        "fieldToSplitOut": "exceptions",
+        "options": {}
+      }
+    },
+    {
+      "name": "Convert Exceptions to CSV File",
+      "id": "c2000001-0011-4000-8000-000000000011",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -40
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "supplier_catalog_exceptions.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "All Lines Matched",
+      "id": "c2000001-0012-4000-8000-000000000012",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
-    "Manual trigger": {
+    "Manual Trigger": {
       "main": [
         [
           {
-            "node": "Configure validation rules",
+            "node": "Configure Validation Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Configure validation rules": {
+    "Configure Validation Rules": {
       "main": [
         [
           {
-            "node": "Load sample order and catalog lines",
+            "node": "Load Sample Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Load sample order and catalog lines": {
+    "Load Sample Input": {
       "main": [
         [
           {
-            "node": "Validate order lines against catalog",
+            "node": "Run Validation Engine",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Validate order lines against catalog": {
+    "Run Validation Engine": {
       "main": [
         [
           {
-            "node": "Format catalog exception report",
+            "node": "Has Exceptions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Exceptions?": {
+      "main": [
+        [
+          {
+            "node": "Split Out Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Lines Matched",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Exceptions": {
+      "main": [
+        [
+          {
+            "node": "Convert Exceptions to CSV File",
             "type": "main",
             "index": 0
           }

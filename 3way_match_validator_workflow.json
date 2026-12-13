@@ -3,150 +3,280 @@
   "nodes": [
     {
       "name": "Workflow overview",
-      "id": "319342f1-d2ae-4098-b16d-75759437e461",
+      "id": "a0000001-0001-4000-8000-000000000001",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -780,
+        -1060,
         -240
       ],
       "parameters": {
         "width": 440,
-        "height": 560,
+        "height": 620,
         "color": 1,
-        "content": "### How it works\nThis workflow performs an offline, deterministic three-way match for accounts payable batches before ERP posting. Starting from a manual trigger, it loads synthetic purchase order (`PO`), goods receipt (`GRN`), and supplier invoice (`INV`) records using integer cents to avoid floating-point rounding drift. The matching engine indexes purchase orders by supplier, order number, and SKU, sums split goods receipts, and flags six exception types: price variance, quantity over-billing, missing GRN, duplicate invoice lines, unknown POs, and unknown SKUs. The final node formats both a plain-text summary and a structured JSON exception list.\n\n### Setup\nNo credentials, external APIs, or database connections are required to test this template. Click **Execute Workflow** and inspect the **Format exception report** output to review six sample exceptions across six invoice lines.\n\n### Customization\nReplace the sample Code node with your ERP, Google Sheets, or CSV reader node. Map incoming rows to string identifiers, positive whole-unit quantities, and non-negative integer USD cents, and keep prior billed invoices in posting order. You can also adjust the price comparison in the matching node to allow a fixed cent or percentage tolerance, or connect the exception output to Slack, email, or an approval sheet."
+        "content": "### How it works\nThis workflow automates an offline accounts payable three-way match before ERP posting. Starting from a manual trigger, an Edit Fields node sets configurable rules for unit-price cent tolerance and duplicate invoice handling. A dedicated sample loader supplies synthetic purchase orders (`PO`), split goods receipts (`GRN`), and supplier invoices (`INV`) in integer USD cents. The validation engine indexes purchase orders by supplier, order number, and SKU, aggregates split receipts, and detects six exception types: `PRICE_VARIANCE`, `OVER_BILLED`, `MISSING_GRN`, `DUPLICATE_INVOICE`, `UNKNOWN_PO`, and `UNKNOWN_SKU`. An IF node branches on `exceptionCount > 0`: when exceptions exist, the workflow splits them into individual items and generates a downloadable CSV review file; when all lines match, it routes cleanly to a no-op completion branch.\n\n### Setup\nNo credentials, external APIs, or third-party packages are required. Click **Execute Workflow** and inspect **Convert Exceptions to CSV File** to preview or download `three_way_match_exceptions.csv` (six exceptions across six sample invoice lines).\n\n### Customization\nAdjust `priceToleranceCents` or `excludeDuplicateTotals` in **Configure Match Rules**. Swap **Load Sample Input** for an ERP, CSV, or Google Sheets node returning `{ config, rows }`, and attach email, Slack, or cloud-storage nodes after **Convert Exceptions to CSV File**."
       }
     },
     {
-      "name": "Section: Input batch",
-      "id": "a1b2c3d4-1111-4000-8000-000000000001",
+      "name": "Section: Trigger and Rules",
+      "id": "a0000001-0002-4000-8000-000000000002",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -280,
+        -560,
         -200
       ],
       "parameters": {
         "width": 520,
         "height": 150,
         "color": 7,
-        "content": "## 1. Trigger & Sample Input\nStarts the batch manually and loads synthetic PO, GRN, and invoice lines in integer cents. Swap the second node for your ERP or CSV reader."
+        "content": "## 1. Trigger & Matching Rules\nRuns the batch manually and sets cent-level price tolerance plus duplicate-invoice exclusion options in one Edit Fields node."
       }
     },
     {
-      "name": "Section: Three-way matching",
-      "id": "a1b2c3d4-2222-4000-8000-000000000002",
+      "name": "Section: Input and Validation",
+      "id": "a0000001-0003-4000-8000-000000000003",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        300,
+        0,
         -200
       ],
       "parameters": {
-        "width": 280,
+        "width": 520,
         "height": 150,
         "color": 7,
-        "content": "## 2. Matching Engine\nIndexes POs, aggregates split GRNs, and checks every invoice line for duplicates, missing receipts, price variance, and over-billing."
+        "content": "## 2. Sample Batch & 3-Way Engine\nLoads synthetic PO, GRN, and invoice rows separately from the integer-cent matching engine so you can swap in ERP or CSV inputs."
       }
     },
     {
-      "name": "Section: Exception report",
-      "id": "a1b2c3d4-3333-4000-8000-000000000003",
+      "name": "Section: Branching and CSV Export",
+      "id": "a0000001-0004-4000-8000-000000000004",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        620,
+        560,
         -200
       ],
       "parameters": {
-        "width": 280,
+        "width": 780,
         "height": 150,
         "color": 7,
-        "content": "## 3. Exception Report\nBuilds a concise text summary plus structured JSON exception rows ready for downstream notifications, spreadsheets, or review queues."
+        "content": "## 3. Exception Branching & CSV Export\nRoutes clean batches to the NoOp node, or splits flagged exceptions into rows and generates a ready-to-download CSV exception file."
       }
     },
     {
-      "name": "Run sample batch",
-      "id": "6938736a-eda5-4ef6-bbd3-e25eab81919c",
+      "name": "Manual Trigger",
+      "id": "a0000001-0005-4000-8000-000000000005",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -240,
-        20
+        -520,
+        40
       ],
       "parameters": {}
     },
     {
-      "name": "Load sample PO, GRN and invoice lines",
-      "id": "465e86c7-b942-4cc4-8ba8-d182c0b2519b",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "name": "Configure Match Rules",
+      "id": "a0000001-0006-4000-8000-000000000006",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        60,
-        20
+        -260,
+        40
       ],
       "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "// One USD batch. Prices are integer cents. Keep invoices in posting order.\nconst supplier = 'North Mill';\nconst rows = [\n  {kind:'PO', po:'P1', sku:'A', qty:12, cents:250},\n  {kind:'PO', po:'P1', sku:'B', qty:8, cents:410},\n  {kind:'GRN', po:'P1', sku:'A', grn:'G1', qty:6},\n  {kind:'GRN', po:'P1', sku:'A', grn:'G2', qty:4},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I1', line:'1', qty:6, cents:250},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I2', line:'1', qty:5, cents:275},\n  {kind:'INV', po:'P1', sku:'A', invoice:'I2', line:'1', qty:5, cents:275},\n  {kind:'INV', po:'P1', sku:'B', invoice:'I2', line:'2', qty:1, cents:410},\n  {kind:'INV', po:'P1', sku:'C', invoice:'I3', line:'1', qty:1, cents:350},\n  {kind:'INV', po:'P9', sku:'A', invoice:'I4', line:'1', qty:1, cents:250}\n];\nreturn rows.map(row => ({json:{supplier, ...row},pairedItem:{item:0}}));"
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ap-tol",
+              "name": "priceToleranceCents",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "ap-dup",
+              "name": "excludeDuplicateTotals",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
       }
     },
     {
-      "name": "Match invoices to orders and receipts",
-      "id": "5964c7d9-9518-4a40-be57-ff72cd38d8d2",
+      "name": "Load Sample Input",
+      "id": "a0000001-0007-4000-8000-000000000007",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        360,
-        20
+        40,
+        40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// One input item per line. Build the PO index before processing receipts.\nconst rows = $input.all().map(item => item.json);\nconst orders = new Map(), known = new Set(), receipts = new Set(), seen = new Map();\nconst key = (...fields) => JSON.stringify(fields);\nconst orderKey = r => key(r.supplier,r.po,r.sku);\nconst issues = [];\nlet lines = 0, matched = 0;\nfor (const [i,r] of rows.entries()) {\n  const ids = [r.supplier,r.po,r.sku];\n  if (r.kind === 'GRN') ids.push(r.grn);\n  if (r.kind === 'INV') ids.push(r.invoice,r.line);\n  if (!['PO','GRN','INV'].includes(r.kind) ||\n      !ids.every(v => typeof v === 'string' && v.length && v.trim() === v) ||\n      !Number.isSafeInteger(r.qty) || r.qty <= 0 ||\n      (r.kind !== 'GRN' && (!Number.isSafeInteger(r.cents) || r.cents < 0))) {\n    throw new Error('Invalid input item ' + (i+1));\n  }\n  if (r.kind !== 'PO') continue;\n  const k = orderKey(r);\n  if (orders.has(k)) throw new Error('Ambiguous PO line at item ' + (i+1));\n  known.add(key(r.supplier,r.po));\n  orders.set(k,{...r, received:0, billed:0, grns:[]});\n}\nfor (const r of rows) {\n  if (r.kind !== 'GRN') continue;\n  const po = orders.get(orderKey(r)), id = key(orderKey(r),r.grn);\n  if (!po || receipts.has(id)) throw new Error('Unlinked or repeated GRN ' + r.grn);\n  receipts.add(id);\n  po.received += r.qty;\n  if (!Number.isSafeInteger(po.received)) throw new Error('Receipt total too large');\n  po.grns.push(r.grn);\n}\nfor (const [i,r] of rows.entries()) {\n  if (r.kind !== 'INV') continue;\n  lines++;\n  const po = orders.get(orderKey(r)), id = key(r.supplier,r.invoice,r.line);\n  const prior = po ? po.billed : 0;\n  const before = issues.length;\n  const flag = (code,reason) => issues.push({\n    item:i+1, supplier:r.supplier, invoice:r.invoice, line:r.line, po:r.po, sku:r.sku,\n    receipts:po ? po.grns : [], code, reason\n  });\n  if (seen.has(id)) {\n    flag('DUPLICATE_INVOICE','Repeated invoice line from item ' + seen.get(id) + '. Quantity excluded.');\n    continue;\n  }\n  seen.set(id,i+1);\n  if (!po) {\n    if (known.has(key(r.supplier,r.po))) flag('UNKNOWN_SKU','Item absent from this order.');\n    else flag('UNKNOWN_PO','Order absent for this supplier.');\n    continue;\n  }\n  po.billed += r.qty;\n  if (!Number.isSafeInteger(po.billed)) throw new Error('Invoice total too large');\n  if (r.cents > po.cents) flag('PRICE_VARIANCE',r.cents + ' cents per unit exceeds ' + po.cents + ' cents.');\n  const limit = Math.min(po.received,po.qty);\n  if (!po.received) flag('MISSING_GRN','No goods receipt for this line.');\n  else if (po.billed > limit) flag('OVER_BILLED',prior + ' prior + ' + r.qty + ' current exceeds ' + limit + ' approved units.');\n  if (issues.length === before) matched++;\n}\nif (!lines) throw new Error('No invoices in this batch');\nreturn [{json:{lines,matched,review:lines-matched,issues},pairedItem:rows.map((_,item)=>({item}))}];"
+        "jsCode": "// Replace this node with your ERP, Google Sheets, or CSV reader.\n// Prices use integer USD cents; keep invoices in posting order.\nconst config = $input.first().json;\nconst supplier = 'North Mill';\nconst rows = [\n  { kind: 'PO', supplier, po: 'P1', sku: 'A', qty: 12, cents: 250 },\n  { kind: 'PO', supplier, po: 'P1', sku: 'B', qty: 8, cents: 410 },\n  { kind: 'GRN', supplier, po: 'P1', sku: 'A', grn: 'G1', qty: 6 },\n  { kind: 'GRN', supplier, po: 'P1', sku: 'A', grn: 'G2', qty: 4 },\n  { kind: 'INV', supplier, po: 'P1', sku: 'A', invoice: 'I1', line: '1', qty: 6, cents: 250 },\n  { kind: 'INV', supplier, po: 'P1', sku: 'A', invoice: 'I2', line: '1', qty: 5, cents: 275 },\n  { kind: 'INV', supplier, po: 'P1', sku: 'A', invoice: 'I2', line: '1', qty: 5, cents: 275 },\n  { kind: 'INV', supplier, po: 'P1', sku: 'B', invoice: 'I2', line: '2', qty: 1, cents: 410 },\n  { kind: 'INV', supplier, po: 'P1', sku: 'C', invoice: 'I3', line: '1', qty: 1, cents: 350 },\n  { kind: 'INV', supplier, po: 'P9', sku: 'A', invoice: 'I4', line: '1', qty: 1, cents: 250 }\n];\nreturn [{ json: { config, rows }, pairedItem: { item: 0 } }];"
       }
     },
     {
-      "name": "Format exception report",
-      "id": "f5dd5f6c-ac34-4ebc-bfda-0a550a9c0f64",
+      "name": "Run Validation Engine",
+      "id": "a0000001-0008-4000-8000-000000000008",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        660,
-        20
+        300,
+        40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const {lines,matched,review,issues} = $input.first().json;\nconst title = lines + ' invoice lines | ' + matched + ' matched | ' + review + ' to review | ' + issues.length + ' exceptions';\nconst list = issues.map((r,i) => [\n  (i+1) + '. ' + r.code, r.supplier, r.invoice + '/' + r.line,\n  r.po + '/' + r.sku, 'item ' + r.item, r.reason\n].join(' | '));\nreturn [{json:{summary:title,report:[title,...list].join('\\n'),exceptions:issues},pairedItem:{item:0}}];"
+        "jsCode": "// Deterministic integer-cent three-way invoice matcher.\nconst { config = {}, rows = [] } = $input.first().json;\nconst tol = Number(config.priceToleranceCents ?? 0);\nif (!Number.isSafeInteger(tol) || tol < 0) throw new Error('Invalid priceToleranceCents');\nconst excludeDup = config.excludeDuplicateTotals !== false;\n\nconst orders = new Map(), known = new Set(), receipts = new Set(), seen = new Map();\nconst key = (...fields) => JSON.stringify(fields);\nconst orderKey = r => key(r.supplier, r.po, r.sku);\nconst fmtUsd = c => (c / 100).toFixed(2);\nconst exceptions = [];\nlet lines = 0, matched = 0;\n\nfor (const [i, r] of rows.entries()) {\n  const ids = [r.supplier, r.po, r.sku];\n  if (r.kind === 'GRN') ids.push(r.grn);\n  if (r.kind === 'INV') ids.push(r.invoice, r.line);\n  if (!['PO', 'GRN', 'INV'].includes(r.kind) ||\n      !ids.every(v => typeof v === 'string' && v.length && v.trim() === v) ||\n      !Number.isSafeInteger(r.qty) || r.qty <= 0 ||\n      (r.kind !== 'GRN' && (!Number.isSafeInteger(r.cents) || r.cents < 0))) {\n    throw new Error('Invalid input item ' + (i + 1));\n  }\n  if (r.kind !== 'PO') continue;\n  const k = orderKey(r);\n  if (orders.has(k)) throw new Error('Ambiguous PO line at item ' + (i + 1));\n  known.add(key(r.supplier, r.po));\n  orders.set(k, { ...r, received: 0, billed: 0, grns: [] });\n}\n\nfor (const r of rows) {\n  if (r.kind !== 'GRN') continue;\n  const po = orders.get(orderKey(r)), id = key(orderKey(r), r.grn);\n  if (!po || receipts.has(id)) throw new Error('Unlinked or repeated GRN ' + r.grn);\n  receipts.add(id);\n  po.received += r.qty;\n  if (!Number.isSafeInteger(po.received)) throw new Error('Receipt total too large');\n  po.grns.push(r.grn);\n}\n\nfor (const [i, r] of rows.entries()) {\n  if (r.kind !== 'INV') continue;\n  lines++;\n  const po = orders.get(orderKey(r)), id = key(r.supplier, r.invoice, r.line);\n  const prior = po ? po.billed : 0;\n  const before = exceptions.length;\n  const flag = (code, reason) => exceptions.push({\n    item: i + 1,\n    code,\n    supplier: r.supplier,\n    invoice: r.invoice,\n    line: r.line,\n    po: r.po,\n    sku: r.sku,\n    grns: po ? po.grns.join(', ') : '',\n    ordered_qty: po ? po.qty : '',\n    received_qty: po ? po.received : '',\n    invoice_qty: r.qty,\n    po_price: po ? fmtUsd(po.cents) : '',\n    invoice_price: fmtUsd(r.cents),\n    reason\n  });\n  if (seen.has(id)) {\n    flag('DUPLICATE_INVOICE', 'Repeated invoice line from item ' + seen.get(id) + (excludeDup ? '. Quantity excluded.' : '.'));\n    if (excludeDup) continue;\n  } else {\n    seen.set(id, i + 1);\n  }\n  if (!po) {\n    if (known.has(key(r.supplier, r.po))) flag('UNKNOWN_SKU', 'Item absent from this order.');\n    else flag('UNKNOWN_PO', 'Order absent for this supplier.');\n    continue;\n  }\n  po.billed += r.qty;\n  if (!Number.isSafeInteger(po.billed)) throw new Error('Invoice total too large');\n  if (r.cents - po.cents > tol) {\n    flag('PRICE_VARIANCE', fmtUsd(r.cents) + ' exceeds PO price ' + fmtUsd(po.cents) + ' by ' + fmtUsd(r.cents - po.cents) + '.');\n  }\n  const limit = Math.min(po.received, po.qty);\n  if (!po.received) flag('MISSING_GRN', 'No goods receipt for this line.');\n  else if (po.billed > limit) flag('OVER_BILLED', prior + ' prior + ' + r.qty + ' current exceeds ' + limit + ' approved units.');\n  if (exceptions.length === before) matched++;\n}\n\nif (!lines) throw new Error('No invoices in this batch');\nconst review = lines - matched;\nconst summary = `${lines} invoice lines | ${matched} matched | ${review} to review | ${exceptions.length} exceptions`;\nreturn [{\n  json: {\n    summary,\n    exceptionCount: exceptions.length,\n    stats: { lines, matched, review, exceptionCount: exceptions.length },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
       }
+    },
+    {
+      "name": "Has Exceptions?",
+      "id": "a0000001-0009-4000-8000-000000000009",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        600,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ap-has-exc",
+              "leftValue": "={{ $json.exceptionCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Split Out Exceptions",
+      "id": "a0000001-0010-4000-8000-000000000010",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -40
+      ],
+      "parameters": {
+        "fieldToSplitOut": "exceptions",
+        "options": {}
+      }
+    },
+    {
+      "name": "Convert Exceptions to CSV File",
+      "id": "a0000001-0011-4000-8000-000000000011",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -40
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "three_way_match_exceptions.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "All Lines Matched",
+      "id": "a0000001-0012-4000-8000-000000000012",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
-    "Run sample batch": {
+    "Manual Trigger": {
       "main": [
         [
           {
-            "node": "Load sample PO, GRN and invoice lines",
+            "node": "Configure Match Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Load sample PO, GRN and invoice lines": {
+    "Configure Match Rules": {
       "main": [
         [
           {
-            "node": "Match invoices to orders and receipts",
+            "node": "Load Sample Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Match invoices to orders and receipts": {
+    "Load Sample Input": {
       "main": [
         [
           {
-            "node": "Format exception report",
+            "node": "Run Validation Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Validation Engine": {
+      "main": [
+        [
+          {
+            "node": "Has Exceptions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Exceptions?": {
+      "main": [
+        [
+          {
+            "node": "Split Out Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Lines Matched",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Exceptions": {
+      "main": [
+        [
+          {
+            "node": "Convert Exceptions to CSV File",
             "type": "main",
             "index": 0
           }

@@ -7,82 +7,82 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -940,
+        -1060,
         -240
       ],
       "parameters": {
         "width": 440,
-        "height": 580,
+        "height": 620,
         "color": 1,
-        "content": "### How it works\nThis workflow reconciles an approved crypto payout register against an on-chain wallet or multisig transaction export using deterministic offline logic. Starting from a manual trigger, an Edit Fields node sets configurable matching parameters such as base-unit amount tolerance and filtering rules. A sample loader emits synthetic payout requests and wallet transfers. The reconciliation engine normalizes EVM addresses (`0x...`) to lowercase, parses token quantities using `BigInt` scaled to 8 decimal places to eliminate floating-point drift, excludes incoming deposits when configured, isolates failed or reverted transactions so they are never counted as paid, and flags five exception types: `AMOUNT_MISMATCH`, `MISSING_PAYOUT`, `FAILED_TRANSFER`, `DUPLICATE_TRANSFER`, and `UNAPPROVED_TRANSFER`. The final node outputs a readable summary and structured JSON exception rows.\n\n### Setup\nNo credentials, RPC endpoints, wallet keys, or external services are required to test this workflow. Click **Execute Workflow** and inspect **Format reconciliation report** to review four synthetic payouts, one ignored incoming deposit, and five flagged exceptions.\n\n### Customization\nAdjust `amountToleranceUnits` (in `10^-8` token units, where `0` means exact match), `ignoreIncoming`, or `excludeFailedTransfers` inside **Configure reconciliation rules**. Replace the sample loader node with Google Sheets, Airtable, or CSV reader nodes, and route the exception list to Slack, email, or a month-end audit spreadsheet."
+        "content": "### How it works\nThis workflow reconciles an approved crypto payout register against an on-chain wallet or multisig export with offline, deterministic precision. Starting from a manual trigger, an Edit Fields node defines matching parameters including base-unit amount tolerance and filtering flags. A separate sample loader provides synthetic payout requests and wallet transfers so the input source is easy to swap. The reconciliation engine normalizes EVM addresses (`0x...`) to lowercase, scales token quantities to 8-decimal `BigInt` units to avoid floating-point drift, excludes incoming deposits, isolates failed transactions so they are never counted as paid, and detects `AMOUNT_MISMATCH`, `MISSING_PAYOUT`, `FAILED_TRANSFER`, `DUPLICATE_TRANSFER`, and `UNAPPROVED_TRANSFER`. An IF node branches on `exceptionCount > 0`: flagged batches are split into rows and exported to a CSV file, while clean batches route to a no-op completion node.\n\n### Setup\nNo credentials, RPC endpoints, or wallet keys are needed. Click **Execute Workflow** and inspect **Convert Exceptions to CSV File** to preview `crypto_payout_exceptions.csv` (five exceptions and one ignored incoming transfer across the synthetic batch).\n\n### Customization\nAdjust `amountToleranceUnits` (in `10^-8` units), `ignoreIncoming`, or `excludeFailedTransfers` in **Configure Reconciliation Rules**. Replace **Load Sample Input** with Google Sheets, Airtable, or CSV reader nodes, and attach email or Slack alerts after **Convert Exceptions to CSV File**."
       }
     },
     {
-      "name": "Section: Trigger and rules",
+      "name": "Section: Trigger and Rules",
       "id": "b1000001-0002-4000-8000-000000000002",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -460,
-        -190
-      ],
-      "parameters": {
-        "width": 480,
-        "height": 150,
-        "color": 7,
-        "content": "## 1. Trigger & Matching Rules\nRuns manually and defines tolerance in base units plus toggles for ignoring incoming transfers and isolating failed on-chain transactions."
-      }
-    },
-    {
-      "name": "Section: Data and BigInt engine",
-      "id": "b1000001-0003-4000-8000-000000000003",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        40,
-        -190
+        -560,
+        -200
       ],
       "parameters": {
         "width": 520,
         "height": 150,
         "color": 7,
-        "content": "## 2. Sample Batch & BigInt Reconciler\nLoads synthetic payouts and transfers, normalizes EVM addresses to lowercase, scales decimals to 8-digit BigInt, and isolates exceptions."
+        "content": "## 1. Trigger & Reconciliation Rules\nStarts manually and configures base-unit amount tolerance plus toggles to ignore incoming deposits and isolate failed transactions."
       }
     },
     {
-      "name": "Section: Report output",
+      "name": "Section: Input and BigInt Engine",
+      "id": "b1000001-0003-4000-8000-000000000003",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 150,
+        "color": 7,
+        "content": "## 2. Sample Batch & BigInt Engine\nLoads synthetic payouts and transfers separately from the 8-decimal BigInt engine with lowercase EVM address normalization."
+      }
+    },
+    {
+      "name": "Section: Branching and CSV Export",
       "id": "b1000001-0004-4000-8000-000000000004",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        580,
-        -190
+        560,
+        -200
       ],
       "parameters": {
-        "width": 280,
+        "width": 780,
         "height": 150,
         "color": 7,
-        "content": "## 3. Exception Summary\nFormats a plain-text treasury summary, batch counts, and structured JSON exception rows for review or downstream alerts."
+        "content": "## 3. Exception Branching & CSV Export\nRoutes zero-exception batches to the NoOp completion node, or splits flagged discrepancies into rows and exports a CSV report."
       }
     },
     {
-      "name": "Manual trigger",
+      "name": "Manual Trigger",
       "id": "b1000001-0005-4000-8000-000000000005",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -420,
+        -520,
         40
       ],
       "parameters": {}
     },
     {
-      "name": "Configure reconciliation rules",
+      "name": "Configure Reconciliation Rules",
       "id": "b1000001-0006-4000-8000-000000000006",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        -180,
+        -260,
         40
       ],
       "parameters": {
@@ -112,87 +112,177 @@
       }
     },
     {
-      "name": "Load sample payouts and wallet transfers",
+      "name": "Load Sample Input",
       "id": "b1000001-0007-4000-8000-000000000007",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        80,
+        40,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Synthetic batch with mixed-case EVM addresses and 8-decimal amounts.\nconst config = $input.first().json;\nconst approved = [\n  { payoutId: 'PAY-01', recipient: '0x000000000000000000000000000000000000A101', amount: '120.50000000', token: 'USDC', network: 'Base' },\n  { payoutId: 'PAY-02', recipient: '0x000000000000000000000000000000000000a102', amount: '250.00000000', token: 'USDC', network: 'Base' },\n  { payoutId: 'PAY-03', recipient: '0x000000000000000000000000000000000000a103', amount: '80.00', token: 'USDT', network: 'Arbitrum' },\n  { payoutId: 'PAY-04', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base' }\n];\nconst transfers = [\n  { txHash: 'tx-01', recipient: '0x000000000000000000000000000000000000a101', amount: '120.50000000', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-02', recipient: '0x000000000000000000000000000000000000a102', amount: '249.99999999', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-03', recipient: '0x000000000000000000000000000000000000a103', amount: '80.00', token: 'USDT', network: 'Arbitrum', direction: 'outgoing', status: 'failed' },\n  { txHash: 'tx-04a', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-04b', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-05', recipient: '0x000000000000000000000000000000000000a199', amount: '500.00', token: 'USDC', network: 'Base', direction: 'incoming', status: 'success' },\n  { txHash: 'tx-06', recipient: '0x000000000000000000000000000000000000a105', amount: '42.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' }\n];\nreturn [{ json: { config, approved, transfers }, pairedItem: { item: 0 } }];"
+        "jsCode": "// Replace this node with your Google Sheets, Airtable, or CSV reader.\n// Synthetic batch with mixed-case EVM addresses and 8-decimal amounts.\nconst config = $input.first().json;\nconst approved = [\n  { payoutId: 'PAY-01', recipient: '0x000000000000000000000000000000000000A101', amount: '120.50000000', token: 'USDC', network: 'Base' },\n  { payoutId: 'PAY-02', recipient: '0x000000000000000000000000000000000000a102', amount: '250.00000000', token: 'USDC', network: 'Base' },\n  { payoutId: 'PAY-03', recipient: '0x000000000000000000000000000000000000a103', amount: '80.00', token: 'USDT', network: 'Arbitrum' },\n  { payoutId: 'PAY-04', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base' }\n];\nconst transfers = [\n  { txHash: 'tx-01', recipient: '0x000000000000000000000000000000000000a101', amount: '120.50000000', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-02', recipient: '0x000000000000000000000000000000000000a102', amount: '249.99999999', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-03', recipient: '0x000000000000000000000000000000000000a103', amount: '80.00', token: 'USDT', network: 'Arbitrum', direction: 'outgoing', status: 'failed' },\n  { txHash: 'tx-04a', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-04b', recipient: '0x000000000000000000000000000000000000a104', amount: '50.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' },\n  { txHash: 'tx-05', recipient: '0x000000000000000000000000000000000000a199', amount: '500.00', token: 'USDC', network: 'Base', direction: 'incoming', status: 'success' },\n  { txHash: 'tx-06', recipient: '0x000000000000000000000000000000000000a105', amount: '42.00', token: 'USDC', network: 'Base', direction: 'outgoing', status: 'success' }\n];\nreturn [{ json: { config, approved, transfers }, pairedItem: { item: 0 } }];"
       }
     },
     {
-      "name": "Reconcile payouts with BigInt precision",
+      "name": "Run Validation Engine",
       "id": "b1000001-0008-4000-8000-000000000008",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        340,
+        300,
         40
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Deterministic BigInt 8-decimal reconciliation with lowercase EVM matching.\nconst SCALE = 100000000n;\nconst INCOMING = new Set(['incoming', 'in', 'receive', 'received', 'inbound', 'deposit']);\nconst FAILED = new Set(['failed', 'fail', 'reverted', 'error', 'rejected', 'cancelled']);\n\nconst normAddr = s => (/^0x[0-9a-fA-F]{40}$/.test(String(s).trim()) ? String(s).trim().toLowerCase() : String(s).trim());\nconst normTok = s => String(s || '').trim().toUpperCase();\nconst normNet = s => String(s || '').trim().toLowerCase().replace(/[\\s_-]+/g, '');\n\nfunction parseUnits(raw, label) {\n  const s = String(raw ?? '').trim();\n  if (!/^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,8})?$/.test(s)) {\n    throw new Error('Invalid decimal amount in ' + label + ': ' + s);\n  }\n  const [w, f = ''] = s.split('.');\n  const val = BigInt(w) * SCALE + BigInt(f.padEnd(8, '0'));\n  if (val <= 0n) throw new Error('Non-positive amount in ' + label);\n  return val;\n}\n\nfunction formatUnits(v) {\n  const neg = v < 0n;\n  const abs = neg ? -v : v;\n  const w = abs / SCALE;\n  const frac = (abs % SCALE).toString().padStart(8, '0').replace(/0+$/, '');\n  return (neg ? '-' : '') + w.toString() + '.' + (frac.length < 2 ? frac.padEnd(2, '0') : frac);\n}\n\nconst { config = {}, approved = [], transfers = [] } = $input.first().json;\nconst tolRaw = String(config.amountToleranceUnits ?? '0').trim();\nif (!/^(?:0|[1-9][0-9]{0,11})$/.test(tolRaw)) throw new Error('Invalid amountToleranceUnits');\nconst tolerance = BigInt(tolRaw);\nconst ignoreIncoming = config.ignoreIncoming !== false;\nconst excludeFailed = config.excludeFailedTransfers !== false;\n\nconst exceptions = [];\nlet ignoredIncoming = 0;\nlet matched = 0;\nconst paid = [];\n\nfor (const t of transfers) {\n  const dir = String(t.direction || '').trim().toLowerCase();\n  const st = String(t.status || '').trim().toLowerCase();\n  if (ignoreIncoming && INCOMING.has(dir)) {\n    ignoredIncoming++;\n    continue;\n  }\n  const units = parseUnits(t.amount, t.txHash || 'transfer');\n  if (excludeFailed && FAILED.has(st)) {\n    exceptions.push({\n      code: 'FAILED_TRANSFER',\n      ref: t.txHash,\n      recipient: normAddr(t.recipient),\n      token: normTok(t.token),\n      network: t.network,\n      expected: null,\n      actual: formatUnits(units),\n      delta: null,\n      reason: 'Transfer status is ' + st + '; excluded from paid totals.'\n    });\n    continue;\n  }\n  paid.push({ ...t, normRec: normAddr(t.recipient), normTok: normTok(t.token), normNet: normNet(t.network), units });\n}\n\nconst reqs = approved.map(r => ({\n  ...r,\n  normRec: normAddr(r.recipient),\n  normTok: normTok(r.token),\n  normNet: normNet(r.network),\n  units: parseUnits(r.amount, r.payoutId || 'payout')\n}));\n\nconst byRec = new Map();\nconst add = (rec, side) => {\n  if (!byRec.has(rec.normRec)) byRec.set(rec.normRec, { a: [], b: [] });\n  byRec.get(rec.normRec)[side].push(rec);\n};\nreqs.forEach(r => add(r, 'a'));\npaid.forEach(t => add(t, 'b'));\n\nfor (const { a, b } of byRec.values()) {\n  const remA = [...a], remB = [...b];\n  const matchedSigs = new Set();\n  for (let i = remA.length - 1; i >= 0; i--) {\n    const ra = remA[i];\n    const j = remB.findIndex(rb => {\n      const d = rb.units >= ra.units ? rb.units - ra.units : ra.units - rb.units;\n      return ra.normTok === rb.normTok && ra.normNet === rb.normNet && d <= tolerance;\n    });\n    if (j !== -1) {\n      remB.splice(j, 1);\n      remA.splice(i, 1);\n      matched++;\n      matchedSigs.add(ra.normTok + '|' + ra.normNet + '|' + ra.units.toString());\n    }\n  }\n  for (let j = remB.length - 1; j >= 0; j--) {\n    const rb = remB[j];\n    const sig = rb.normTok + '|' + rb.normNet + '|' + rb.units.toString();\n    if (matchedSigs.has(sig)) {\n      remB.splice(j, 1);\n      exceptions.push({\n        code: 'DUPLICATE_TRANSFER',\n        ref: rb.txHash,\n        recipient: rb.normRec,\n        token: rb.normTok,\n        network: rb.network,\n        expected: null,\n        actual: formatUnits(rb.units),\n        delta: null,\n        reason: 'Duplicate outbound transfer matching an already-paid payout.'\n      });\n    }\n  }\n  while (remA.length && remB.length) {\n    const ra = remA.shift();\n    const rb = remB.shift();\n    const sameTok = ra.normTok === rb.normTok;\n    const sameNet = ra.normNet === rb.normNet;\n    const diff = rb.units - ra.units;\n    const codes = [];\n    if (!sameNet) codes.push('NETWORK_MISMATCH');\n    if (!sameTok) codes.push('TOKEN_MISMATCH');\n    if (sameTok && (diff < 0n ? -diff : diff) > tolerance) codes.push('AMOUNT_MISMATCH');\n    exceptions.push({\n      code: codes.join(', '),\n      ref: rb.txHash || ra.payoutId,\n      recipient: ra.normRec,\n      token: sameTok ? ra.normTok : ra.normTok + ' -> ' + rb.normTok,\n      network: sameNet ? ra.network : ra.network + ' -> ' + rb.network,\n      expected: formatUnits(ra.units),\n      actual: formatUnits(rb.units),\n      delta: sameTok ? formatUnits(diff) : null,\n      reason: sameTok ? 'Transfer differs from approved payout by ' + formatUnits(diff) + ' ' + ra.normTok + '.' : 'Token mismatch; delta omitted.'\n    });\n  }\n  for (const ra of remA) {\n    exceptions.push({\n      code: 'MISSING_PAYOUT',\n      ref: ra.payoutId,\n      recipient: ra.normRec,\n      token: ra.normTok,\n      network: ra.network,\n      expected: formatUnits(ra.units),\n      actual: null,\n      delta: null,\n      reason: 'Approved payout has no completed outbound transfer.'\n    });\n  }\n  for (const rb of remB) {\n    exceptions.push({\n      code: 'UNAPPROVED_TRANSFER',\n      ref: rb.txHash,\n      recipient: rb.normRec,\n      token: rb.normTok,\n      network: rb.network,\n      expected: null,\n      actual: formatUnits(rb.units),\n      delta: null,\n      reason: 'Outbound transfer has no matching entry in the approved payout list.'\n    });\n  }\n}\n\nreturn [{\n  json: {\n    stats: {\n      approvedCount: reqs.length,\n      transferCount: transfers.length,\n      ignoredIncoming,\n      matched,\n      exceptionCount: exceptions.length\n    },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
+        "jsCode": "// Deterministic BigInt 8-decimal reconciliation with lowercase EVM matching.\nconst SCALE = 100000000n;\nconst INCOMING = new Set(['incoming', 'in', 'receive', 'received', 'inbound', 'deposit']);\nconst FAILED = new Set(['failed', 'fail', 'reverted', 'error', 'rejected', 'cancelled']);\n\nconst normAddr = s => (/^0x[0-9a-fA-F]{40}$/.test(String(s).trim()) ? String(s).trim().toLowerCase() : String(s).trim());\nconst normTok = s => String(s || '').trim().toUpperCase();\nconst normNet = s => String(s || '').trim().toLowerCase().replace(/[\\s_-]+/g, '');\n\nfunction parseUnits(raw, label) {\n  const s = String(raw ?? '').trim();\n  if (!/^(?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,8})?$/.test(s)) {\n    throw new Error('Invalid decimal amount in ' + label + ': ' + s);\n  }\n  const [w, f = ''] = s.split('.');\n  const val = BigInt(w) * SCALE + BigInt(f.padEnd(8, '0'));\n  if (val <= 0n) throw new Error('Non-positive amount in ' + label);\n  return val;\n}\n\nfunction formatUnits(v) {\n  const neg = v < 0n;\n  const abs = neg ? -v : v;\n  const w = abs / SCALE;\n  const frac = (abs % SCALE).toString().padStart(8, '0').replace(/0+$/, '');\n  return (neg ? '-' : '') + w.toString() + '.' + (frac.length < 2 ? frac.padEnd(2, '0') : frac);\n}\n\nconst { config = {}, approved = [], transfers = [] } = $input.first().json;\nconst tolRaw = String(config.amountToleranceUnits ?? '0').trim();\nif (!/^(?:0|[1-9][0-9]{0,11})$/.test(tolRaw)) throw new Error('Invalid amountToleranceUnits');\nconst tolerance = BigInt(tolRaw);\nconst ignoreIncoming = config.ignoreIncoming !== false;\nconst excludeFailed = config.excludeFailedTransfers !== false;\n\nconst exceptions = [];\nlet ignoredIncoming = 0;\nlet matched = 0;\nconst paid = [];\n\nfor (const t of transfers) {\n  const dir = String(t.direction || '').trim().toLowerCase();\n  const st = String(t.status || '').trim().toLowerCase();\n  if (ignoreIncoming && INCOMING.has(dir)) {\n    ignoredIncoming++;\n    continue;\n  }\n  const units = parseUnits(t.amount, t.txHash || 'transfer');\n  if (excludeFailed && FAILED.has(st)) {\n    exceptions.push({\n      code: 'FAILED_TRANSFER',\n      ref: t.txHash,\n      recipient: normAddr(t.recipient),\n      token: normTok(t.token),\n      network: t.network,\n      expected: '',\n      actual: formatUnits(units),\n      delta: '',\n      reason: 'Transfer status is ' + st + '; excluded from paid totals.'\n    });\n    continue;\n  }\n  paid.push({ ...t, normRec: normAddr(t.recipient), normTok: normTok(t.token), normNet: normNet(t.network), units });\n}\n\nconst reqs = approved.map(r => ({\n  ...r,\n  normRec: normAddr(r.recipient),\n  normTok: normTok(r.token),\n  normNet: normNet(r.network),\n  units: parseUnits(r.amount, r.payoutId || 'payout')\n}));\n\nconst byRec = new Map();\nconst add = (rec, side) => {\n  if (!byRec.has(rec.normRec)) byRec.set(rec.normRec, { a: [], b: [] });\n  byRec.get(rec.normRec)[side].push(rec);\n};\nreqs.forEach(r => add(r, 'a'));\npaid.forEach(t => add(t, 'b'));\n\nfor (const { a, b } of byRec.values()) {\n  const remA = [...a], remB = [...b];\n  const matchedSigs = new Set();\n  for (let i = remA.length - 1; i >= 0; i--) {\n    const ra = remA[i];\n    const j = remB.findIndex(rb => {\n      const d = rb.units >= ra.units ? rb.units - ra.units : ra.units - rb.units;\n      return ra.normTok === rb.normTok && ra.normNet === rb.normNet && d <= tolerance;\n    });\n    if (j !== -1) {\n      remB.splice(j, 1);\n      remA.splice(i, 1);\n      matched++;\n      matchedSigs.add(ra.normTok + '|' + ra.normNet + '|' + ra.units.toString());\n    }\n  }\n  for (let j = remB.length - 1; j >= 0; j--) {\n    const rb = remB[j];\n    const sig = rb.normTok + '|' + rb.normNet + '|' + rb.units.toString();\n    if (matchedSigs.has(sig)) {\n      remB.splice(j, 1);\n      exceptions.push({\n        code: 'DUPLICATE_TRANSFER',\n        ref: rb.txHash,\n        recipient: rb.normRec,\n        token: rb.normTok,\n        network: rb.network,\n        expected: '',\n        actual: formatUnits(rb.units),\n        delta: '',\n        reason: 'Duplicate outbound transfer matching an already-paid payout.'\n      });\n    }\n  }\n  while (remA.length && remB.length) {\n    const ra = remA.shift();\n    const rb = remB.shift();\n    const sameTok = ra.normTok === rb.normTok;\n    const sameNet = ra.normNet === rb.normNet;\n    const diff = rb.units - ra.units;\n    const codes = [];\n    if (!sameNet) codes.push('NETWORK_MISMATCH');\n    if (!sameTok) codes.push('TOKEN_MISMATCH');\n    if (sameTok && (diff < 0n ? -diff : diff) > tolerance) codes.push('AMOUNT_MISMATCH');\n    exceptions.push({\n      code: codes.join(', '),\n      ref: rb.txHash || ra.payoutId,\n      recipient: ra.normRec,\n      token: sameTok ? ra.normTok : ra.normTok + ' -> ' + rb.normTok,\n      network: sameNet ? ra.network : ra.network + ' -> ' + rb.network,\n      expected: formatUnits(ra.units),\n      actual: formatUnits(rb.units),\n      delta: sameTok ? formatUnits(diff) : '',\n      reason: sameTok ? 'Transfer differs from approved payout by ' + formatUnits(diff) + ' ' + ra.normTok + '.' : 'Token mismatch; delta omitted.'\n    });\n  }\n  for (const ra of remA) {\n    exceptions.push({\n      code: 'MISSING_PAYOUT',\n      ref: ra.payoutId,\n      recipient: ra.normRec,\n      token: ra.normTok,\n      network: ra.network,\n      expected: formatUnits(ra.units),\n      actual: '',\n      delta: '',\n      reason: 'Approved payout has no completed outbound transfer.'\n    });\n  }\n  for (const rb of remB) {\n    exceptions.push({\n      code: 'UNAPPROVED_TRANSFER',\n      ref: rb.txHash,\n      recipient: rb.normRec,\n      token: rb.normTok,\n      network: rb.network,\n      expected: '',\n      actual: formatUnits(rb.units),\n      delta: '',\n      reason: 'Outbound transfer has no matching entry in the approved payout list.'\n    });\n  }\n}\n\nconst summary = `${reqs.length} approved | ${matched} matched | ${exceptions.length} exceptions | ${ignoredIncoming} incoming ignored`;\nreturn [{\n  json: {\n    summary,\n    exceptionCount: exceptions.length,\n    stats: {\n      approvedCount: reqs.length,\n      transferCount: transfers.length,\n      ignoredIncoming,\n      matched,\n      exceptionCount: exceptions.length\n    },\n    exceptions\n  },\n  pairedItem: { item: 0 }\n}];"
       }
     },
     {
-      "name": "Format reconciliation report",
+      "name": "Has Exceptions?",
       "id": "b1000001-0009-4000-8000-000000000009",
-      "type": "n8n-nodes-base.code",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
         600,
         40
       ],
       "parameters": {
-        "mode": "runOnceForAllItems",
-        "jsCode": "const { stats, exceptions } = $input.first().json;\nconst summary = `${stats.approvedCount} approved | ${stats.matched} matched | ${stats.exceptionCount} exceptions | ${stats.ignoredIncoming} incoming ignored`;\nconst lines = exceptions.map((e, i) =>\n  `${i + 1}. ${e.code} | ${e.ref} | ${e.recipient} | ${e.token} (${e.network}) | ${e.reason}`\n);\nreturn [{ json: { summary, report: [summary, ...lines].join('\\n'), stats, exceptions }, pairedItem: { item: 0 } }];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "pay-has-exc",
+              "leftValue": "={{ $json.exceptionCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
+    },
+    {
+      "name": "Split Out Exceptions",
+      "id": "b1000001-0010-4000-8000-000000000010",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -40
+      ],
+      "parameters": {
+        "fieldToSplitOut": "exceptions",
+        "options": {}
+      }
+    },
+    {
+      "name": "Convert Exceptions to CSV File",
+      "id": "b1000001-0011-4000-8000-000000000011",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        -40
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "crypto_payout_exceptions.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "All Lines Matched",
+      "id": "b1000001-0012-4000-8000-000000000012",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
-    "Manual trigger": {
+    "Manual Trigger": {
       "main": [
         [
           {
-            "node": "Configure reconciliation rules",
+            "node": "Configure Reconciliation Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Configure reconciliation rules": {
+    "Configure Reconciliation Rules": {
       "main": [
         [
           {
-            "node": "Load sample payouts and wallet transfers",
+            "node": "Load Sample Input",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Load sample payouts and wallet transfers": {
+    "Load Sample Input": {
       "main": [
         [
           {
-            "node": "Reconcile payouts with BigInt precision",
+            "node": "Run Validation Engine",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Reconcile payouts with BigInt precision": {
+    "Run Validation Engine": {
       "main": [
         [
           {
-            "node": "Format reconciliation report",
+            "node": "Has Exceptions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Exceptions?": {
+      "main": [
+        [
+          {
+            "node": "Split Out Exceptions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "All Lines Matched",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Exceptions": {
+      "main": [
+        [
+          {
+            "node": "Convert Exceptions to CSV File",
             "type": "main",
             "index": 0
           }
