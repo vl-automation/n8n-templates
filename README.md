@@ -1,6 +1,6 @@
 # Deterministic n8n Finance & Operations Validation Templates
 
-Three self-contained, read-only n8n workflow templates built for accounts payable, procurement, and Web3/DAO treasury teams. Each template runs offline with zero external APIs or credentials, uses exact integer or `BigInt` math (zero floating-point drift), and follows official n8n Creators sticky-note standards.
+Four self-contained, read-only n8n workflow templates built for accounts payable, procurement, and Web3/DAO treasury teams. Each template runs offline with zero external APIs or credentials, uses exact integer or `BigInt` math (zero floating-point drift), and follows official n8n Creators sticky-note standards.
 
 ## Templates
 
@@ -9,6 +9,7 @@ Three self-contained, read-only n8n workflow templates built for accounts payabl
 | 1 | [3way_match_validator_workflow.json](./3way_match_validator_workflow.json) | Supplier invoices vs purchase orders and split goods receipts (`PRICE_VARIANCE`, `OVER_BILLED`, `MISSING_GRN`, `DUPLICATE_INVOICE`, `UNKNOWN_PO`, `UNKNOWN_SKU`) | Integer cents & posting order inside Code node | 6 invoice lines · 1 matched · 5 to review · **6 exceptions** |
 | 2 | [crypto_payout_reconciler_workflow.json](./crypto_payout_reconciler_workflow.json) | Approved payout register vs wallet/Safe transfers with lowercase EVM normalization and 8-decimal `BigInt` math (`AMOUNT_MISMATCH`, `MISSING_PAYOUT`, `FAILED_TRANSFER`, `DUPLICATE_TRANSFER`, `UNAPPROVED_TRANSFER`) | `amountToleranceUnits`, `ignoreIncoming`, `excludeFailedTransfers` | 4 payouts · 2 matched · 1 incoming ignored · **5 exceptions** |
 | 3 | [supplier_catalog_validator_workflow.json](./supplier_catalog_validator_workflow.json) | Supplier order lines vs master SKU price and packaging catalog (`PRICE_MISMATCH`, `PACK_SIZE_MISMATCH`, `DUPLICATE_SKU`, `UNKNOWN_SKU`) | `priceToleranceCents`, `allowPackMultiples`, `flagDuplicateSkus` | 6 order lines · 2 matched · **4 exceptions** |
+| 4 | [universal_csv_koinly_validator_workflow.json](./universal_csv_koinly_validator_workflow.json) | Universal CSV pre-import validation for Koinly: required 5 headers, real UTC dates, Deposit/Withdrawal/Trade pairs, decimal format, and exact duplicates | `checkDuplicates`, `maxErrors` | 7 rows checked · 3 valid · **4 exceptions** |
 
 ## Quick start in n8n
 
@@ -37,6 +38,12 @@ Three self-contained, read-only n8n workflow templates built for accounts payabl
 - **Short summary:** Audit extracted supplier order lines against a master SKU price and pack-size catalog before ERP import. Uses integer cents to flag price variance, pack-size or pack-multiple discrepancies, duplicate SKUs, and unknown SKUs without auto-substituting prices from similar parts.
 - **How to test:** Import the JSON, adjust `priceToleranceCents` or `allowPackMultiples` in **Configure validation rules**, click **Execute Workflow**, and inspect **Format catalog exception report** (expects 6 order lines, 2 matched, 4 exceptions).
 
+### 4. Universal CSV Validator for Koinly
+- **Title:** Validate Universal CSV files for Koinly before crypto tax import
+- **Category:** Finance / Crypto Ops
+- **Short summary:** Run an offline pre-import audit on Universal CSV files before uploading transaction history. Verifies all five required headers (`Date`, `Sent Amount`, `Sent Currency`, `Received Amount`, `Received Currency`), validates real UTC calendar timestamps, checks deposit/withdrawal/trade pairs and decimal formatting, and catches exact duplicate rows.
+- **How to test:** Import the JSON, optionally toggle `checkDuplicates` or `maxErrors` in **Configure CSV validation rules**, click **Execute Workflow**, and inspect **Format CSV validation report** (expects 7 rows checked, 3 valid, 4 exceptions).
+
 ---
 
-All three workflows are read-only snapshots with synthetic fixtures. Review your n8n execution data retention settings before connecting real production exports.
+All four workflows are read-only snapshots with synthetic fixtures. Review your n8n execution data retention settings before connecting real production exports.
