@@ -2,6 +2,70 @@
   "name": "Check supplier invoices against purchase orders and goods receipts with a three-way match",
   "nodes": [
     {
+      "name": "Workflow overview",
+      "id": "319342f1-d2ae-4098-b16d-75759437e461",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -240
+      ],
+      "parameters": {
+        "width": 440,
+        "height": 560,
+        "color": 1,
+        "content": "### How it works\nThis workflow performs an offline, deterministic three-way match for accounts payable batches before ERP posting. Starting from a manual trigger, it loads synthetic purchase order (`PO`), goods receipt (`GRN`), and supplier invoice (`INV`) records using integer cents to avoid floating-point rounding drift. The matching engine indexes purchase orders by supplier, order number, and SKU, sums split goods receipts, and flags six exception types: price variance, quantity over-billing, missing GRN, duplicate invoice lines, unknown POs, and unknown SKUs. The final node formats both a plain-text summary and a structured JSON exception list.\n\n### Setup\nNo credentials, external APIs, or database connections are required to test this template. Click **Execute Workflow** and inspect the **Format exception report** output to review six sample exceptions across six invoice lines.\n\n### Customization\nReplace the sample Code node with your ERP, Google Sheets, or CSV reader node. Map incoming rows to string identifiers, positive whole-unit quantities, and non-negative integer USD cents, and keep prior billed invoices in posting order. You can also adjust the price comparison in the matching node to allow a fixed cent or percentage tolerance, or connect the exception output to Slack, email, or an approval sheet."
+      }
+    },
+    {
+      "name": "Section: Input batch",
+      "id": "a1b2c3d4-1111-4000-8000-000000000001",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -200
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 150,
+        "color": 7,
+        "content": "## 1. Trigger & Sample Input\nStarts the batch manually and loads synthetic PO, GRN, and invoice lines in integer cents. Swap the second node for your ERP or CSV reader."
+      }
+    },
+    {
+      "name": "Section: Three-way matching",
+      "id": "a1b2c3d4-2222-4000-8000-000000000002",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        300,
+        -200
+      ],
+      "parameters": {
+        "width": 280,
+        "height": 150,
+        "color": 7,
+        "content": "## 2. Matching Engine\nIndexes POs, aggregates split GRNs, and checks every invoice line for duplicates, missing receipts, price variance, and over-billing."
+      }
+    },
+    {
+      "name": "Section: Exception report",
+      "id": "a1b2c3d4-3333-4000-8000-000000000003",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        620,
+        -200
+      ],
+      "parameters": {
+        "width": 280,
+        "height": 150,
+        "color": 7,
+        "content": "## 3. Exception Report\nBuilds a concise text summary plus structured JSON exception rows ready for downstream notifications, spreadsheets, or review queues."
+      }
+    },
+    {
       "name": "Run sample batch",
       "id": "6938736a-eda5-4ef6-bbd3-e25eab81919c",
       "type": "n8n-nodes-base.manualTrigger",
@@ -52,22 +116,6 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "jsCode": "const {lines,matched,review,issues} = $input.first().json;\nconst title = lines + ' invoice lines | ' + matched + ' matched | ' + review + ' to review | ' + issues.length + ' exceptions';\nconst list = issues.map((r,i) => [\n  (i+1) + '. ' + r.code, r.supplier, r.invoice + '/' + r.line,\n  r.po + '/' + r.sku, 'item ' + r.item, r.reason\n].join(' | '));\nreturn [{json:{summary:title,report:[title,...list].join('\\n'),exceptions:issues},pairedItem:{item:0}}];"
-      }
-    },
-    {
-      "name": "Start here",
-      "id": "319342f1-d2ae-4098-b16d-75759437e461",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 2,
-      "position": [
-        -280,
-        -340
-      ],
-      "parameters": {
-        "width": 640,
-        "height": 280,
-        "color": 4,
-        "content": "## Three-way match for accounts payable\n1. Click **Execute Workflow**. The example uses synthetic records and needs no credentials.\n2. Open **Format exception report**. Inspect `report` for a readable list or `exceptions` for structured rows.\n3. Try changing invoice I2 line 1 to 4 units at 250 cents in the sample node. Run again to clear the price and quantity flags.\n\nFor your own batch, replace the sample node. Use string identifiers, whole units and integer USD cents. Include prior invoices and receipts for the same orders."
       }
     }
   ],
